@@ -1784,8 +1784,12 @@ function xlsBars(wb,name){
     var row=rowOf((yAt(fr,fro)+yAt(tr,tro))/2);
     var s=fc+(fo>colW(fc+1)/2?1:0)+1, e=tc+(to>colW(tc+1)/2?0:-1)+1;   // 1-gebaseerde kolommen
     if(e<s) e=s;
-    (out[row]=out[row]||[]).push({s:s,e:e});
+    var cm=/<\/a:prstGeom>\s*<a:solidFill>\s*<a:(?:srgbClr|schemeClr)\s+val="(\w+)"/.exec(a), ck=cm?cm[1]:'x';
+    (out[row]=out[row]||[]).push({s:s,e:e,k:ck});
   });
+  var first={}; Object.keys(out).forEach(function(r){ out[r].forEach(function(b){ if(first[b.k]==null||b.s<first[b.k]) first[b.k]=b.s; }); });
+  var ord=Object.keys(first).filter(function(k){return k!=='x'&&k!=='FFFFFF';}).sort(function(a,b){ return first[a]-first[b]; });
+  Object.keys(out).forEach(function(r){ out[r].forEach(function(b){ b.c=Math.max(0,Math.min(ord.indexOf(b.k),1)); }); });
   return out;
 }
 function xlsParse(X,ws,wb,sheet){
@@ -1793,17 +1797,17 @@ function xlsParse(X,ws,wb,sheet){
   var lab={}, cd=null; (rows[6]||[]).forEach(function(v,ci){ if(/^\d+$/.test(s(v))) cd=+s(v); if(cd!=null&&ci>=5){ var pt=s((rows[7]||[])[ci]).toLowerCase().charAt(0); if(pt==='o'||pt==='m') lab[ci+1]={n:cd,p:pt}; } });
   var bars={}; try{ bars=wb?xlsBars(wb,sheet):{}; }catch(e){ bars={}; }
   rows.forEach(function(r,i){ if(i<8) return; var a=s(r[0]), b=s(r[1]), c=s(r[2]), d=s(r[3]), e=s(r[4]);
-    if(/^\d+$/.test(a)&&b){ var it={chap:chap,name:b,disc:e,note:[c,d].filter(Boolean).join(' · '),bars:{}}, nb=0;
-      (bars[i+1]||[]).forEach(function(br){ for(var ci=br.s;ci<=br.e;ci++){ var l=lab[ci]; if(l){ (it.bars[l.n]=it.bars[l.n]||{})[l.p]=1; nb++; } } });
+    if(/^\d+$/.test(a)&&b){ var it={chap:chap,name:b,disc:e,note:[c,d].filter(Boolean).join(' · '),bars:{},ser:[{},{}]}, nb=0;
+      (bars[i+1]||[]).forEach(function(br){ for(var ci=br.s;ci<=br.e;ci++){ var l=lab[ci]; if(l){ (it.bars[l.n]=it.bars[l.n]||{})[l.p]=1; (it.ser[br.c][l.n]=it.ser[br.c][l.n]||{})[l.p]=1; nb++; } } });
       it.nb=nb; out.push(it); return; }
     if(!a&&!e&&(b||c)){ if(c&&/detail|planning/i.test(b)) chap=c; else if(b&&!c&&!/detail|planning/i.test(b)) chap=b; else if(c) chap=c; }
   });
   return out;
 }
 function barTxt(b){ var ks=Object.keys(b).map(Number).sort(function(a,c){return a-c;}); return ks.map(function(k){ var v=b[k]; return 'dag '+k+(v.o&&v.m?'':(v.o?' ochtend':' middag')); }).join(', '); }
-function xlsDays(b,d1,hn){
-  var out={}; if(!d1||!b) return out;
-  Object.keys(b).forEach(function(k){ var v=b[k], ms=shiftWd(d1,(+k)-1), o={d:0}; if(!(v.o&&v.m)) o.p=v.o?'o':'m'; if(hn) o.l=hn; out[F(ms)]=(o.p||o.l)?o:0; });
+function xlsDays(ser,d1,hn){
+  var out={}; if(!d1||!ser) return out;
+  ser.forEach(function(b,si){ Object.keys(b).forEach(function(k){ var v=b[k], ms=shiftWd(d1,(+k)-1), ds=F(ms), o=(out[ds]&&typeof out[ds]==='object')?out[ds]:{d:0}; if(!(v.o&&v.m)) o.p=v.o?'o':'m'; if(hn&&hn[si]) o.l=hn[si]; out[ds]=(o.p||o.l)?o:0; }); });
   return out;
 }
 function openXlsImp(X,wb){
@@ -1818,7 +1822,7 @@ function openXlsImp(X,wb){
     var h='<div class="ov" id="ov"><div class="dlg" style="max-width:640px"><h2>Planning uit Excel inlezen</h2><div class="in">'+
       '<div class="f"><label>Tabblad<select id="xl_s">'+names.map(function(n){return '<option'+(n===sel?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></label></div>'+
       '<p class="hint">Inlezen in project <b>'+esc(p.name)+'</b>: <b>'+items.length+'</b> activiteiten'+(nbar?', waarvan <b>'+nbar+'</b> met balkjes (blauw en groen samen).':' (geen balkjes gevonden, die plan je zelf in).')+'</p>'+
-      (nbar?'<div class="f"><label>Datum van dag 1<input type="date" id="xl_d" value="'+st0+'"></label><label>Huisnummer (optioneel)<input type="text" id="xl_h" placeholder="bijv. 12"></label></div>':'')+'<p class="hint">'+(Object.keys(newD).length?' Nieuwe vakgebieden: <b>'+esc(Object.keys(newD).join(', '))+'</b>.':'')+'</p>'+
+      (nbar?'<div class="f"><label class="w">Datum van dag 1<input type="date" id="xl_d" value="'+st0+'"></label><label>Huisnummer(s) blauwe balkjes<input type="text" id="xl_h" placeholder="bijv. 12-14"></label><label>Huisnummer(s) groene balkjes<input type="text" id="xl_h2" placeholder="bijv. 16-18"></label></div>':'')+'<p class="hint">'+(Object.keys(newD).length?' Nieuwe vakgebieden: <b>'+esc(Object.keys(newD).join(', '))+'</b>.':'')+'</p>'+
       '<div style="max-height:44vh;overflow:auto;border:1px solid var(--line2);border-radius:6px;padding:8px">'+
       (groups.length?groups.map(function(g){ return '<div style="font-weight:700;margin:6px 0 2px">'+esc(g.n)+' ('+g.l.length+')</div>'+g.l.map(function(x){ return '<div style="font-size:13px;padding:1px 0">• '+esc(x.name)+(x.disc?' <span class="hint" style="margin:0">· '+esc(x.disc)+'</span>':'')+(x.note?' <span class="hint" style="margin:0">· '+esc(x.note)+'</span>':'')+(x.nb?' <span class="hint" style="margin:0">· '+barTxt(x.bars)+'</span>':'')+'</div>'; }).join(''); }).join(''):'<p class="hint">In dit tabblad zijn geen activiteiten gevonden (verwacht: nummer in kolom A, naam in kolom B).</p>')+
       '</div><div class="acts"><span class="spacer"></span><button class="btn" type="button" id="xl_c">Annuleren</button><button class="btn save" type="button" id="xl_ok"'+(items.length?'':' disabled')+'>Inlezen</button></div></div></div></div>';
@@ -1827,7 +1831,7 @@ function openXlsImp(X,wb){
     document.getElementById('xl_c').addEventListener('click',closeModal);
     document.getElementById('ov').addEventListener('click',function(e){ if(e.target.id==='ov') closeModal(); });
     document.getElementById('xl_ok').addEventListener('click',function(){
-      var dv=document.getElementById('xl_d'), hv=document.getElementById('xl_h'), d1=dv&&dv.value?P(dv.value):null, hn=hv?hv.value.trim():'';
+      var dv=document.getElementById('xl_d'), hv=document.getElementById('xl_h'), hv2=document.getElementById('xl_h2'), d1=dv&&dv.value?P(dv.value):null, hn=[hv?hv.value.trim():'',hv2?hv2.value.trim():''];
       if(d1&&isWE(d1)) d1=nextWd(d1);
       closeModal();
       mut(function(){
@@ -1837,7 +1841,7 @@ function openXlsImp(X,wb){
         items.forEach(function(x){
           var did=''; if(x.disc){ var k=x.disc.toLowerCase(); if(!dm[k]){ var nd={id:uid(),projectId:p.id,name:x.disc,color:PAL[(S.disciplines.length+4)%PAL.length]}; S.disciplines.push(nd); dm[k]=nd.id; } did=dm[k]; }
           var cid=''; if(x.chap){ var ck=x.chap.toLowerCase(); if(!cm[ck]){ var nc={id:uid(),projectId:p.id,name:x.chap}; S.chapters.push(nc); cm[ck]=nc.id; } cid=cm[ck]; }
-          S.tasks.push({id:uid(),projectId:p.id,chap:cid,name:x.name,personId:'',disc:did,perDay:8,note:x.note||'',days:xlsDays(x.bars,d1,hn),thruHol:false,ms:'',ord:++mx});
+          S.tasks.push({id:uid(),projectId:p.id,chap:cid,name:x.name,personId:'',disc:did,perDay:8,note:x.note||'',days:xlsDays(x.ser,d1,hn),thruHol:false,ms:'',ord:++mx});
         });
         renumber(p.id);
       },'planning uit Excel ingelezen');
