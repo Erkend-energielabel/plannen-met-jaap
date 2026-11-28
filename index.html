@@ -947,7 +947,9 @@ function toggleWeather(ds){
   return '';
 }
 function freeNext(t,ms){var g=0;do{ms=nextWd(ms);g++;}while(hardOff(t,F(ms))&&g<400);return ms;}
-function runs(t){var out=[],cur=null;dlist(t).forEach(function(ds){var ms=P(ds);if(cur&&nextWd(P(cur[cur.length-1]))===ms)cur.push(ds);else{cur=[ds];out.push(cur);}});return out;}
+function runsC(t){var out=[],cur=null;dlist(t).forEach(function(ds){var ms=P(ds);if(cur&&nextWd(P(cur[cur.length-1]))===ms)cur.push(ds);else{cur=[ds];out.push(cur);}});return out;}
+function runs(t){ return dlist(t).map(function(ds){ return [ds]; }); }
+function grp(t,ds){ var r=runsC(t); for(var i=0;i<r.length;i++){ if(r[i].indexOf(ds)>=0) return r[i]; } return [ds]; }
 function tHours(t,from,to){var h=0;for(var k in t.days){if(from&&k<from)continue;if(to&&k>to)continue;if(!offFor(t,k))h+=dHrs(t,k);}return h;}
 function colorOf(t){var d=disc(t.disc);if(d)return d.color;var p=pers(t.personId);if(p&&p.color)return p.color;return '#8A8580';}
 function seeTask(t){ var m=myMember(); if(!m||!m.discs||!m.discs.length||m.view!=='mijn') return true; return m.discs.indexOf(t.disc)>=0; }
@@ -1359,6 +1361,7 @@ function periodTools(compact){
 }
 function blocksHTML(t){
   var c=RC.c, idx=RC.idx, tdS=RC.todayS, col=colorOf(t), h='';
+  var edge={}; runsC(t).forEach(function(g){ edge[g[0]]=(edge[g[0]]||'')+'l'; edge[g[g.length-1]]=(edge[g[g.length-1]]||'')+'r'; });
   runs(t).forEach(function(run,ri){
     run.forEach(function(ds,k){
       var i=idx[ds]; if(i==null) return;
@@ -1366,7 +1369,7 @@ function blocksHTML(t){
       var cmo=loc?adrOpen(t.projectId,loc,(disc(t.disc)||{}).name).length:0;
       var inner=(cmo?'<span class="cmd" title="'+cmo+' open opmerking(en)">'+cmo+'</span>':'')+(loc&&adrNew(t.projectId,loc)?'<span class="rnew" title="Nieuw bericht bij dit adres"></span>':'')+(ns||nt?'<i class="ob '+(ns||'n')+'"></i>':'')+(loc?'<span class="loc">'+esc(loc)+'</span>':'')+(t.hn?'<span class="hn">'+esc(t.hn)+'</span>':'')+(done?'<span class="ck'+(loc?' lo':'')+'">✓</span>':'')+(c>=22?'<span class="hr">'+hr+'</span>':'');
       h+='<div class="blk'+(loc?' tx'+(String(loc).length>3?' tx2':''):'')+(disc(t.disc)?'':' nod')+(V.rsel.indexOf(t.id+'|'+run[0])>=0?' rsel':'')+(done?' done':'')+(late?' late':'')+(off?' off':'')+(pt?' half':'')+'" data-t="'+t.id+'" data-d="'+ds+'" data-r="'+ri+'" data-dn="'+esc(fullD(P(ds))+' · '+t.name+(pt?(pt==='o'?' · ochtend':' · middag'):'')+' · '+hr+' uur'+(loc?' · '+loc:'')+(nt?' · opm: '+nt:''))+'" style="left:'+(i*c+2+(pt==='m'?c/2:0))+'px;'+(pt?'width:'+(c/2-3)+'px;':'')+'--c:'+esc(col)+'">'+
-        (k===0?'<i class="hd l" data-side="l"></i>':'')+inner+(k===run.length-1?'<i class="hd r" data-side="r"></i>':'')+'</div>';
+        ((edge[ds]||'').indexOf('l')>=0?'<i class="hd l" data-side="l"></i>':'')+inner+((edge[ds]||'').indexOf('r')>=0?'<i class="hd r" data-side="r"></i>':'')+'</div>';
     });
   });
   if(t.ms&&idx[t.ms]!=null) h+='<div class="ms" style="left:'+(idx[t.ms]*c)+'px">◆</div>';
@@ -1865,7 +1868,7 @@ function openEdit(id,chapPreset){
   h+='<label>Mijlpaal ◆<input type="date" id="e_ms" value="'+esc(o.ms||'')+'"></label><label>Deel van de dag<select id="e_part">'+(pcur==='-'?'<option value="-" selected>Per dag verschillend</option>':'')+'<option value=""'+(pcur===''?' selected':'')+'>Hele dagen</option><option value="o"'+(pcur==='o'?' selected':'')+'>Ochtend</option><option value="m"'+(pcur==='m'?' selected':'')+'>Middag</option></select></label>';
   h+='<label class="w">Notitie<textarea id="e_note">'+esc(o.note||'')+'</textarea><button type="button" class="btn mic micb" data-mic="e_note">🎤 Inspreken</button></label></div>';
   if(t) h+='<div class="info"><span>Stickers: <b>'+tDone(t)+'/'+tCount(t)+' ('+tProg(t)+'%)</b></span><span>Uren: <b>'+tHours(t)+'</b></span><span>Status: <b>'+status(t)+'</b></span></div>';
-  if(t&&runs(t).length>1) h+='<p class="hint">Deze taak bestaat uit '+runs(t).length+' losse stukken. Pas je begin of duur aan, dan wordt het één aaneengesloten stuk.</p>';
+  if(t&&runsC(t).length>1) h+='<p class="hint">Deze taak bestaat uit '+runsC(t).length+' losse stukken. Pas je begin of duur aan, dan wordt het één aaneengesloten stuk.</p>';
   h+='<p class="hint" id="e_err" style="color:var(--bad)"></p><div class="acts">';
   if(t) h+='<button class="btn danger" type="button" id="e_del">Verwijder</button><button class="btn voltooi" type="button" id="e_done">'+(tProg(t)===100?'Heropen':'Voltooi')+'</button><button class="btn" type="button" id="e_copy">⧉ Kopie</button>';
   h+='<span class="spacer"></span><button class="btn" type="button" id="e_cancel">Annuleer</button><button class="btn save" type="submit">Opslaan</button></div></div></form></div>';
@@ -1937,7 +1940,7 @@ function openPostit(tid,ds,r){
   h+='<input type="hidden" id="p_o" value="'+esc((v&&typeof v==="object"&&v.o)||'')+'">';
   if(dLoc(t,ds)){ var oa=adrOpen(t.projectId,dLoc(t,ds)).length, na=adrList(t.projectId,dLoc(t,ds)).length; h+='<div class="w"><button type="button" class="btn" id="p_adr" style="width:100%">📒 Logboek adres '+esc(dLoc(t,ds))+' ('+na+(oa?', '+oa+' open':'')+') · opmerking of foto toevoegen'+(adrNew(t.projectId,dLoc(t,ds))?'<span class="rdot" title="Nieuw bericht"></span>':'')+'</button></div>'; }
   h+='<label class="chk w"><input type="checkbox" id="p_d"'+(isD(v)?' checked':'')+(canTick(t)?'':' disabled')+'> Afgevinkt (gereed)'+((v&&typeof v==='object'&&v.d&&v.dt)?' <span class="hint" style="margin:0">om '+hhmm(v.dt)+(v.du?' door '+esc(whoName(v.du)):'')+'</span>':'')+(canTick(t)?'':' <span class="hint" style="margin:0">(niet jouw vakgebied)</span>')+'</label>';
-  h+='<label class="w">Toepassen op<select id="p_scope"><option value="day">Alleen deze dag</option><option value="run">Dit hele stuk ('+((runs(t)[r]||[]).length)+' dagen)</option><option value="all">Hele taak ('+tCount(t)+' dagen)</option></select></label>';
+  h+='<label class="w">Toepassen op<select id="p_scope"><option value="day">Alleen deze dag</option><option value="run">Dit hele stuk ('+(grp(t,ds).length)+' dagen)</option><option value="all">Hele taak ('+tCount(t)+' dagen)</option></select></label>';
   h+='</div><p class="hint">Laat Uren leeg om de standaard van de taak te gebruiken ('+(+t.perDay||0)+' uur).</p><div class="acts"><button class="btn danger" type="button" id="p_del">Dag verwijderen</button><span class="spacer"></span><button class="btn" type="button" id="p_cancel">Annuleer</button><button class="btn save" type="submit">Opslaan</button></div></div></form></div>';
   document.getElementById('modal').innerHTML=h;
   setTimeout(function(){ var pl=document.getElementById('p_l'); if(pl&&window.innerWidth>=700){ pl.focus(); pl.select(); } },30);
@@ -1951,7 +1954,7 @@ function openPostit(tid,ds,r){
   $('frm').addEventListener('submit',function(e){
     e.preventDefault();
     var pp=$('p_p').value, hh=$('p_h').value.trim(), ll=$('p_l').value.trim(), dd=$('p_d').checked, sc=$('p_scope').value, oo=$('p_o').value.trim(), ss=$('p_s').value;
-    var list=sc==='day'?[ds]:(sc==='run'?(runs(t)[r]||[ds]):dlist(t));
+    var list=sc==='day'?[ds]:(sc==='run'?grp(t,ds):dlist(t));
     mut(function(){ list.forEach(function(k){
       var cur=t.days[k], o=(cur&&typeof cur==='object')?cur:{d:isD(cur)?1:0};
       o.h=hh===''?null:+hh; o.l=ll; o.p=pp;
@@ -2077,7 +2080,7 @@ function applyMove(g){
   });
 }
 function applyResize(g){
-  var t=T(g.tid); if(!t) return; var run=runs(t)[g.r]; if(!run) return;
+  var t=T(g.tid); if(!t) return; var run=grp(t,g.ds); if(!run) return;
   var dd=g.dd, i, ms;
   if(g.side==='r'){
     if(dd>0){ ms=P(run[run.length-1]); for(i=0;i<dd;i++){ ms=nextWd(ms); if(!(F(ms) in t.days)) t.days[F(ms)]=0; } }
@@ -2248,7 +2251,7 @@ function preview(){
     });
     return;
   }
-  var t=T(g.tid), run=runs(t)[g.r]; if(!run) return;
+  var t=T(g.tid), run=grp(t,g.ds); if(!run) return;
   var cells=document.querySelector('#grid .cells[data-t="'+g.tid+'"]'); if(!cells) return;
   var gh=cells.querySelector('.ghost'); if(!gh){ gh=document.createElement('div'); gh.className='ghost'; cells.appendChild(gh); }
   var i0=RC.idx[run[0]], i1=RC.idx[run[run.length-1]];
