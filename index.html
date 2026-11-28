@@ -850,7 +850,7 @@ function openAdr(pid,l,ctx){
     h+='</div><div class="anew"><textarea id="a_t" rows="2" placeholder="Schrijf een opmerking over dit adres…"></textarea><button type="button" class="btn mic micb" data-mic="a_t">🎤 Inspreken</button>';
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><select id="a_vg" aria-label="Voor welk vakgebied"><option value="">Voor iedereen</option>'+Object.keys(vgs).sort().map(function(v){return '<option value="'+esc(v)+'"'+(ctx&&ctx.vg&&String(ctx.vg).trim().toLowerCase()===String(v).trim().toLowerCase()?' selected':'')+'>Voor '+esc(v)+'</option>';}).join('')+'</select>';
     h+='<button type="button" class="btn save" id="a_opm">✔ Opmerking (af te vinken)</button><label class="btn" style="cursor:pointer">📷 Foto<input type="file" accept="image/*" id="a_foto" hidden></label><span id="a_st" class="hint" style="margin:0"></span></div></div>';
-    h+='<div class="acts"><button class="btn" type="button" id="a_print">🖨 Afdrukken</button><span class="spacer"></span><button class="btn" type="button" id="a_close">Sluiten</button></div></div></div>';
+    h+='<div class="acts">'+(canDel()?'<button class="btn" type="button" id="a_print">🖨 Afdrukken</button>':'')+'<span class="spacer"></span><button class="btn" type="button" id="a_close">Sluiten</button></div></div></div>';
     document.getElementById('modal').innerHTML=h;
     document.querySelectorAll('#ov img[data-foto]').forEach(function(im){ fotoGet(im.getAttribute('data-foto'),function(d){ if(d){ im.src=d; } else im.alt='Foto niet gevonden'; }); });
   };
@@ -863,7 +863,7 @@ function openAdr(pid,l,ctx){
   var md=document.getElementById('modal');
   md.onclick=function(e){ var t=e.target, b;
     if(t.id==='a_tog'){ hideL=!hideL; draw(); return; }
-    if(t.id==='a_print'){ printAdr(pid,nm); return; }
+    if(t.id==='a_print'&&canDel()){ printAdr(pid,nm); return; }
     if((b=t.closest('[data-adel]'))){ if(!canDel()) return; var did=b.getAttribute('data-adel');
       if(armedDel!==did){ armedDel=did; draw(); return; }
       var key=pid+'|'+akey(nm);
