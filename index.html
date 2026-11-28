@@ -476,6 +476,7 @@ body[data-role="projectleider"] [data-a="clear"],body[data-role="projectleider"]
 .utick[aria-pressed="true"]{background:none;color:#111;font-size:26px}.utick[aria-pressed="true"]::before{display:none}
 .ubody{flex:1;min-width:0;border:0;background:none;text-align:left;padding:5px 9px;display:flex;flex-direction:column;gap:1px}
 .unm{font-weight:700;font-size:14px;line-height:1.25}.umeta{font-size:11px;line-height:1.25;color:var(--muted)}
+.unote.ok{opacity:.55;text-decoration:line-through}
 .unote{font-size:12px;background:#FFEC6E;color:#1D1D1B;padding:3px 6px;border-radius:2px;align-self:flex-start;box-shadow:1px 1px 0 rgba(0,0,0,.15)}
 .ustk{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;font:800 14px/22px var(--body);text-align:center;border:2px solid #fff}
 .ustk.rood{background:#D32F2F;color:#fff}.ustk.geel{background:#F2C200;color:#1D1D1B}
@@ -571,7 +572,7 @@ th{background:#EB6608}
     <button class="lg-btn lg-go" type="submit" id="lgBtn">Inloggen</button>
     <p class="lg-note"><a href="#" id="lgForgot">Wachtwoord vergeten?</a> · Geen inlog? Vraag de beheerder om een account.</p>
     
-    <p class="lg-ver" id="lgVer">versie 28-11-2026 19:53</p>
+    <p class="lg-ver" id="lgVer">versie 28-11-2026 19:55</p>
   </form>
 </div>
 <style>
@@ -1553,12 +1554,16 @@ function viewUitv(){
   if(late.length){ h+='<section class="uday late"><header class="uday-h"><div><b class="uday-d">Nog niet afgevinkt</b></div><div class="uday-s">'+late.length+' dagen</div></header><div class="ulist">'; late.slice(0,30).forEach(function(x){ h+=uItem(x[0],x[1],nrOf[x[0].id],true); }); h+='</div></section>'; }
   return h;
 }
+function adrNotes(pid,loc,dn){
+  var L=adrList(pid,loc).filter(function(e){ return e.k==='opm'&&!e.re&&(!e.vg||!dn||String(e.vg).toLowerCase()===String(dn).toLowerCase()); }).slice(-2);
+  return L.map(function(e){ var tx=String(e.t||''); if(tx.length>90) tx=tx.slice(0,88)+'…'; return '<span class="unote'+(e.done?' ok':'')+'">'+esc(tx)+'</span>'; }).join('');
+}
 function uItem(t,ds,nr,showDate){
   var v=t.days[ds], o=(v&&typeof v==='object')?v:{}, done=isD(v), loc=dLoc(t,ds), col=colorOf(t), d=disc(t.disc);
   var ok=canTick(t);
   var h='<div class="uitem'+(done?' done':'')+(ok?'':' nolock')+(d?'':' nod')+'" style="--c:'+esc(d?col:'#1A1A1A')+'">';
   h+='<button type="button" class="utick" data-utick="'+t.id+'|'+ds+'" aria-pressed="'+done+'" aria-label="'+(done?'Afvinken ongedaan maken':'Afvinken')+'">'+(done?'✓':'')+'</button>';
-  h+='<button type="button" class="ubody" data-upost="'+t.id+'|'+ds+'">'+'<span class="urow">'+(d?'<span class="udisc">'+esc(d.name)+'</span>':'<span class="udisc">Geen vakgebied</span>')+(function(){ var c=chgOf(t,ds); return c?'<span class="uchg '+c.k+'">'+(c.k==='nieuw'?'NIEUW':'AANGEPAST')+'</span>':''; })()+'</span><span class="unm">'+nr+'. '+esc(t.name)+'</span><span class="umeta">'+(showDate?esc(shortD(ds))+' · ':'')+(done&&o.dt?'<b style="color:#111">✓ '+hhmm(o.dt)+(new Date(o.dt).toDateString()!==new Date().toDateString()?' ('+new Date(o.dt).getDate()+'-'+(new Date(o.dt).getMonth()+1)+')':'')+(o.du?' · '+esc(whoName(o.du)):'')+'</b> · ':'')+dHrs(t,ds)+' uur'+(dPart(t,ds)?' · '+(dPart(t,ds)==='o'?'ochtend':'middag'):'')+'</span>'+(o.o?'<span class="unote">'+esc(o.o)+'</span>':'')+(done?'<span class="udone">✓ GEREED</span>':'')+'</button>'+(loc?(function(){ var dn=d?d.name:'', op=adrOpen(t.projectId,loc,dn), na=adrList(t.projectId,loc).length;
+  h+='<button type="button" class="ubody" data-upost="'+t.id+'|'+ds+'">'+'<span class="urow">'+(d?'<span class="udisc">'+esc(d.name)+'</span>':'<span class="udisc">Geen vakgebied</span>')+(function(){ var c=chgOf(t,ds); return c?'<span class="uchg '+c.k+'">'+(c.k==='nieuw'?'NIEUW':'AANGEPAST')+'</span>':''; })()+'</span><span class="unm">'+nr+'. '+esc(t.name)+'</span><span class="umeta">'+(showDate?esc(shortD(ds))+' · ':'')+(done&&o.dt?'<b style="color:#111">✓ '+hhmm(o.dt)+(new Date(o.dt).toDateString()!==new Date().toDateString()?' ('+new Date(o.dt).getDate()+'-'+(new Date(o.dt).getMonth()+1)+')':'')+(o.du?' · '+esc(whoName(o.du)):'')+'</b> · ':'')+dHrs(t,ds)+' uur'+(dPart(t,ds)?' · '+(dPart(t,ds)==='o'?'ochtend':'middag'):'')+'</span>'+(o.o?'<span class="unote">'+esc(o.o)+'</span>':'')+(loc?adrNotes(t.projectId,loc,d&&d.name):'')+(done?'<span class="udone">✓ GEREED</span>':'')+'</button>'+(loc?(function(){ var dn=d?d.name:'', op=adrOpen(t.projectId,loc,dn), na=adrList(t.projectId,loc).length;
     return '<div class="ucm" style="padding:0">'
       +'<button type="button" class="ulogi" data-uadr="'+esc(t.projectId)+'|'+esc(loc)+'|'+esc(dn)+'|'+esc(t.name)+'" aria-label="Logboek adres '+esc(loc)+'" title="Logboek adres '+esc(loc)+'">📒'+(na?'<small>'+na+'</small>':'')+(adrNew(t.projectId,loc)?'<span class="rnew"></span>':'')+'</button></div>'; })():'');
   if(loc) h+='<span class="uhn" title="Huisnummer / adres"><small>Nr.</small>'+esc(loc)+'</span>';
