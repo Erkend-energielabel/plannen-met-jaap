@@ -1748,12 +1748,59 @@ function dictate(btn,el){
   rec.onend=end; rec.onerror=function(){ end(); toast('Inspreken lukt niet. Gebruik de microfoon op je toetsenbord.'); };
   try{ rec.start(); btn.classList.add('rec'); toast('Praat maar…'); }catch(e){ end(); }
 }
-function xlsParse(X,ws){
+function xlsBars(wb,name){
+  var files=wb.files; if(!files) return {};
+  var txt=function(path){ var f=files[path]; if(!f||f.content==null) return ''; var c=f.content; if(typeof c==='string') return c; try{ return new TextDecoder('utf-8').decode(c); }catch(e){ var o=''; for(var i=0;i<c.length;i++) o+=String.fromCharCode(c[i]); return o; } };
+  var rid=null, m, re=/<sheet\b[^>]*>/g, wbx=txt('xl/workbook.xml');
+  while((m=re.exec(wbx))){ var nm=(/name="([^"]*)"/.exec(m[0])||[])[1]; if(nm!=null&&nm.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&apos;/g,"'")===name){ rid=(/r:id="([^"]*)"/.exec(m[0])||[])[1]; break; } }
+  if(!rid) return {};
+  var rels=txt('xl/_rels/workbook.xml.rels'), sp=null; re=/<Relationship\b[^>]*>/g;
+  while((m=re.exec(rels))){ if(new RegExp('Id="'+rid+'"').test(m[0])){ sp=(/Target="([^"]*)"/.exec(m[0])||[])[1]; break; } }
+  if(!sp) return {};
+  sp=sp.charAt(0)==='/'?sp.slice(1):'xl/'+sp;
+  var sx=txt(sp), base=sp.split('/').pop();
+  var sr=txt('xl/worksheets/_rels/'+base+'.rels'), dp=null; re=/<Relationship\b[^>]*>/g;
+  while((m=re.exec(sr))){ if(/relationships\/drawing"/.test(m[0])){ dp=(/Target="([^"]*)"/.exec(m[0])||[])[1]; break; } }
+  if(!dp) return {};
+  dp=dp.charAt(0)==='/'?dp.slice(1):'xl/'+dp.replace(/^\.\.\//,'');
+  var dx=txt(dp); if(!dx) return {};
+  // celmaten
+  var dRow=+((/defaultRowHeight="([\d.]+)"/.exec(sx)||[])[1]||15), dCol=+((/defaultColWidth="([\d.]+)"/.exec(sx)||[])[1]||8.43), RH={}, CW={};
+  re=/<row\b[^>]*>/g; while((m=re.exec(sx))){ var rr=/\br="(\d+)"/.exec(m[0]), hh=/\bht="([\d.]+)"/.exec(m[0]); if(rr&&hh) RH[+rr[1]]=+hh[1]; }
+  re=/<col\b[^>]*>/g; while((m=re.exec(sx))){ var a=/min="(\d+)"/.exec(m[0]), b=/max="(\d+)"/.exec(m[0]), w=/width="([\d.]+)"/.exec(m[0]); if(a&&b&&w){ for(var c=+a[1];c<=Math.min(+b[1],700);c++) CW[c]=+w[1]; } }
+  var rowH=function(r){ return (RH[r]!=null?RH[r]:dRow)*12700; };
+  var colW=function(c){ var w=CW[c]!=null?CW[c]:dCol; return Math.trunc((256*w+Math.trunc(128/7))/256*7)*9525; };
+  var yAt=function(ri,off){ var y=off; for(var r=1;r<=ri;r++) y+=rowH(r); return y; };
+  var rowOf=function(y){ var acc=0,r=1; while(r<20000&&acc+rowH(r)<y){ acc+=rowH(r); r++; } return r; };
+  var out={}, parts=dx.split(/(?=<xdr:twoCellAnchor)/);
+  parts.forEach(function(a){
+    if(a.indexOf('<xdr:sp')<0) return;
+    var g=/<xdr:from><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff><\/xdr:from><xdr:to><xdr:col>(\d+)<\/xdr:col><xdr:colOff>(-?\d+)<\/xdr:colOff><xdr:row>(\d+)<\/xdr:row><xdr:rowOff>(-?\d+)<\/xdr:rowOff>/.exec(a);
+    if(!g) return; var n=g.slice(1).map(Number);
+    var fc=n[0], fo=n[1], fr=n[2], fro=n[3], tc=n[4], to=n[5], tr=n[6], tro=n[7];
+    var row=rowOf((yAt(fr,fro)+yAt(tr,tro))/2);
+    var s=fc+(fo>colW(fc+1)/2?1:0)+1, e=tc+(to>colW(tc+1)/2?0:-1)+1;   // 1-gebaseerde kolommen
+    if(e<s) e=s;
+    (out[row]=out[row]||[]).push({s:s,e:e});
+  });
+  return out;
+}
+function xlsParse(X,ws,wb,sheet){
   var rows=X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}), out=[], chap='', s=function(v){ return String(v==null?'':v).replace(/\s+/g,' ').trim(); };
+  var lab={}, cd=null; (rows[6]||[]).forEach(function(v,ci){ if(/^\d+$/.test(s(v))) cd=+s(v); if(cd!=null&&ci>=5){ var pt=s((rows[7]||[])[ci]).toLowerCase().charAt(0); if(pt==='o'||pt==='m') lab[ci+1]={n:cd,p:pt}; } });
+  var bars={}; try{ bars=wb?xlsBars(wb,sheet):{}; }catch(e){ bars={}; }
   rows.forEach(function(r,i){ if(i<8) return; var a=s(r[0]), b=s(r[1]), c=s(r[2]), d=s(r[3]), e=s(r[4]);
-    if(/^\d+$/.test(a)&&b){ out.push({chap:chap,name:b,disc:e,note:[c,d].filter(Boolean).join(' · ')}); return; }
+    if(/^\d+$/.test(a)&&b){ var it={chap:chap,name:b,disc:e,note:[c,d].filter(Boolean).join(' · '),bars:{}}, nb=0;
+      (bars[i+1]||[]).forEach(function(br){ for(var ci=br.s;ci<=br.e;ci++){ var l=lab[ci]; if(l){ (it.bars[l.n]=it.bars[l.n]||{})[l.p]=1; nb++; } } });
+      it.nb=nb; out.push(it); return; }
     if(!a&&!e&&(b||c)){ if(c&&/detail|planning/i.test(b)) chap=c; else if(b&&!c&&!/detail|planning/i.test(b)) chap=b; else if(c) chap=c; }
   });
+  return out;
+}
+function barTxt(b){ var ks=Object.keys(b).map(Number).sort(function(a,c){return a-c;}); return ks.map(function(k){ var v=b[k]; return 'dag '+k+(v.o&&v.m?'':(v.o?' ochtend':' middag')); }).join(', '); }
+function xlsDays(b,d1,hn){
+  var out={}; if(!d1||!b) return out;
+  Object.keys(b).forEach(function(k){ var v=b[k], ms=shiftWd(d1,(+k)-1), o={d:0}; if(!(v.o&&v.m)) o.p=v.o?'o':'m'; if(hn) o.l=hn; out[F(ms)]=(o.p||o.l)?o:0; });
   return out;
 }
 function openXlsImp(X,wb){
@@ -1761,21 +1808,24 @@ function openXlsImp(X,wb){
   var names=wb.SheetNames, def=names.filter(function(n){ return /detail/i.test(n)&&!/\(\d+\)/.test(n); })[0]||names[0];
   var items=[];
   var draw=function(sel){
-    items=xlsParse(X,wb.Sheets[sel]);
+    items=xlsParse(X,wb.Sheets[sel],wb,sel); var nbar=items.filter(function(x){return x.nb;}).length, st0=F(isWE(today())?nextWd(today()):today());
     var cur={}, newD={}; discsOf(p.id).forEach(function(d){ cur[d.name.toLowerCase()]=1; });
     items.forEach(function(x){ if(x.disc&&!cur[x.disc.toLowerCase()]) newD[x.disc]=1; });
     var groups=[], gi={}; items.forEach(function(x){ var k=x.chap||'(zonder hoofdstuk)'; if(!(k in gi)){ gi[k]=groups.length; groups.push({n:k,l:[]}); } groups[gi[k]].l.push(x); });
     var h='<div class="ov" id="ov"><div class="dlg" style="max-width:640px"><h2>Planning uit Excel inlezen</h2><div class="in">'+
       '<div class="f"><label>Tabblad<select id="xl_s">'+names.map(function(n){return '<option'+(n===sel?' selected':'')+'>'+esc(n)+'</option>';}).join('')+'</select></label></div>'+
-      '<p class="hint">Inlezen in project <b>'+esc(p.name)+'</b>: <b>'+items.length+'</b> activiteiten (zonder datums, die plan je daarna zelf in de planning).'+(Object.keys(newD).length?' Nieuwe vakgebieden: <b>'+esc(Object.keys(newD).join(', '))+'</b>.':'')+'</p>'+
+      '<p class="hint">Inlezen in project <b>'+esc(p.name)+'</b>: <b>'+items.length+'</b> activiteiten'+(nbar?', waarvan <b>'+nbar+'</b> met balkjes (blauw en groen samen).':' (geen balkjes gevonden, die plan je zelf in).')+'</p>'+
+      (nbar?'<div class="f"><label>Datum van dag 1<input type="date" id="xl_d" value="'+st0+'"></label><label>Huisnummer (optioneel)<input type="text" id="xl_h" placeholder="bijv. 12"></label></div>':'')+'<p class="hint">'+(Object.keys(newD).length?' Nieuwe vakgebieden: <b>'+esc(Object.keys(newD).join(', '))+'</b>.':'')+'</p>'+
       '<div style="max-height:44vh;overflow:auto;border:1px solid var(--line2);border-radius:6px;padding:8px">'+
-      (groups.length?groups.map(function(g){ return '<div style="font-weight:700;margin:6px 0 2px">'+esc(g.n)+' ('+g.l.length+')</div>'+g.l.map(function(x){ return '<div style="font-size:13px;padding:1px 0">• '+esc(x.name)+(x.disc?' <span class="hint" style="margin:0">· '+esc(x.disc)+'</span>':'')+(x.note?' <span class="hint" style="margin:0">· '+esc(x.note)+'</span>':'')+'</div>'; }).join(''); }).join(''):'<p class="hint">In dit tabblad zijn geen activiteiten gevonden (verwacht: nummer in kolom A, naam in kolom B).</p>')+
+      (groups.length?groups.map(function(g){ return '<div style="font-weight:700;margin:6px 0 2px">'+esc(g.n)+' ('+g.l.length+')</div>'+g.l.map(function(x){ return '<div style="font-size:13px;padding:1px 0">• '+esc(x.name)+(x.disc?' <span class="hint" style="margin:0">· '+esc(x.disc)+'</span>':'')+(x.note?' <span class="hint" style="margin:0">· '+esc(x.note)+'</span>':'')+(x.nb?' <span class="hint" style="margin:0">· '+barTxt(x.bars)+'</span>':'')+'</div>'; }).join(''); }).join(''):'<p class="hint">In dit tabblad zijn geen activiteiten gevonden (verwacht: nummer in kolom A, naam in kolom B).</p>')+
       '</div><div class="acts"><span class="spacer"></span><button class="btn" type="button" id="xl_c">Annuleren</button><button class="btn save" type="button" id="xl_ok"'+(items.length?'':' disabled')+'>Inlezen</button></div></div></div></div>';
     document.getElementById('modal').innerHTML=h;
     document.getElementById('xl_s').addEventListener('change',function(e){ draw(e.target.value); });
     document.getElementById('xl_c').addEventListener('click',closeModal);
     document.getElementById('ov').addEventListener('click',function(e){ if(e.target.id==='ov') closeModal(); });
     document.getElementById('xl_ok').addEventListener('click',function(){
+      var dv=document.getElementById('xl_d'), hv=document.getElementById('xl_h'), d1=dv&&dv.value?P(dv.value):null, hn=hv?hv.value.trim():'';
+      if(d1&&isWE(d1)) d1=nextWd(d1);
       closeModal();
       mut(function(){
         var mx=-1; S.tasks.forEach(function(t){ if(t.projectId===p.id&&t.ord!=null&&t.ord>mx) mx=t.ord; });
@@ -1784,7 +1834,7 @@ function openXlsImp(X,wb){
         items.forEach(function(x){
           var did=''; if(x.disc){ var k=x.disc.toLowerCase(); if(!dm[k]){ var nd={id:uid(),projectId:p.id,name:x.disc,color:PAL[(S.disciplines.length+4)%PAL.length]}; S.disciplines.push(nd); dm[k]=nd.id; } did=dm[k]; }
           var cid=''; if(x.chap){ var ck=x.chap.toLowerCase(); if(!cm[ck]){ var nc={id:uid(),projectId:p.id,name:x.chap}; S.chapters.push(nc); cm[ck]=nc.id; } cid=cm[ck]; }
-          S.tasks.push({id:uid(),projectId:p.id,chap:cid,name:x.name,personId:'',disc:did,perDay:8,note:x.note||'',days:{},thruHol:false,ms:'',ord:++mx});
+          S.tasks.push({id:uid(),projectId:p.id,chap:cid,name:x.name,personId:'',disc:did,perDay:8,note:x.note||'',days:xlsDays(x.bars,d1,hn),thruHol:false,ms:'',ord:++mx});
         });
         renumber(p.id);
       },'planning uit Excel ingelezen');
@@ -2444,7 +2494,7 @@ document.addEventListener('change',function(e){
     return;
   }
   if(t.id==='logoFile'){ var lf=t.files&&t.files[0]; if(!lf) return; if(lf.size>15000000){ V.logoMsg='Kies een kleinere afbeelding.'; render(); return; } var im=new Image(); im.onload=function(){ var sc=Math.min(1,600/Math.max(im.width,im.height)); var cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.width*sc)); cv.height=Math.max(1,Math.round(im.height*sc)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height); var url=cv.toDataURL('image/png'); V.logoMsg=''; mut(function(){S.logo=url;}); }; im.onerror=function(){ V.logoMsg='Deze afbeelding kan niet worden gelezen. Kies een JPEG of PNG.'; render(); }; im.src=URL.createObjectURL(lf); return; }
-  if(t.id==='xlsFile'||t.id==='xlsFile2'){ var xf=t.files&&t.files[0]; if(!xf) return; var xr=new FileReader(); xr.onload=function(){ loadXlsx().then(function(X){ var wb=X.read(xr.result,{type:'array'}); t.value=''; openXlsImp(X,wb); }).catch(function(){ toast('Excel kon niet worden gelezen (internet nodig).'); }); }; xr.readAsArrayBuffer(xf); return; }
+  if(t.id==='xlsFile'||t.id==='xlsFile2'){ var xf=t.files&&t.files[0]; if(!xf) return; var xr=new FileReader(); xr.onload=function(){ loadXlsx().then(function(X){ var wb=X.read(xr.result,{type:'array',bookFiles:true}); t.value=''; openXlsImp(X,wb); }).catch(function(){ toast('Excel kon niet worden gelezen (internet nodig).'); }); }; xr.readAsArrayBuffer(xf); return; }
   if(t.id==='jsonFile'){ var jf=t.files&&t.files[0]; if(!jf) return; var jr=new FileReader(); jr.onload=function(){ try{ var o=migrate(JSON.parse(jr.result)); if(o){ snap(); S=o; save(); V.expMsg='Backup teruggezet.'; } else V.expMsg='Dit is geen planningsbackup.'; }catch(err){ V.expMsg='Dit bestand kon niet worden gelezen.'; } render(); }; jr.readAsText(jf); return; }
   if(t.id==='hFile'){ var fr=new FileReader(); fr.onload=function(){ var ta=document.getElementById('hImp'); if(ta) ta.value=fr.result; }; if(t.files&&t.files[0]) fr.readAsText(t.files[0]); return; }
   if(t.getAttribute('data-dkw')!==null){ var dw=t.getAttribute('data-did'); mut(function(){ S.dkw=S.dkw||{}; S.dkw[dw]=t.value.split(',').map(function(x){return x.trim().toLowerCase();}).filter(Boolean); }); return; }
