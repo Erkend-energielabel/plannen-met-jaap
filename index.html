@@ -870,6 +870,7 @@ function chgOf(t,ds){ var e=S.chg&&S.chg[t.id+'|'+ds]; if(!e||Date.now()-e.t>3*8
 function mut(fn,lbl){ snap(); var pre=null; try{ pre=daysMap(); }catch(e){} fn(); normAll(); S.demo=false; try{ trackChg(pre); }catch(e){} logAct(lbl); save(); render(); }
 function restoreSnap(j){ var cur=S.access, lg=S.log, o=JSON.parse(j); o.access=cur; o.log=lg; return o; }
 function undo(){ if(!UNDO.length) return; REDO.push(JSON.stringify(S)); S=restoreSnap(UNDO.pop()); save(); render(); }
+function undoN(n){ var k=0; while(k<n&&UNDO.length){ REDO.push(JSON.stringify(S)); S=restoreSnap(UNDO.pop()); k++; } if(k){ save(); render(); toast(k+' stap'+(k>1?'pen':'')+' terug'); } }
 function redo(){ if(!REDO.length) return; UNDO.push(JSON.stringify(S)); S=restoreSnap(REDO.pop()); save(); render(); }
 
 /* ---------- afgeleide gegevens ---------- */
@@ -1396,7 +1397,7 @@ function viewPlanning(){
   h+='<button class="btn'+(V.full?' primary':'')+'" type="button" data-full="1" title="Beeldvullend">'+(V.full?'✕ Klein':'⛶ Beeldvullend')+'</button></div>';
   if(ED){
   h+='<div class="tools"><button class="btn" type="button" data-speak="1">🎤 Planning inspreken</button><label class="btn xlsin">📥 Importeer Excel<input type="file" id="xlsFile2" accept=".xlsx,.xlsm,.xls" style="display:none"></label><button class="btn danger" type="button" data-clearp="1">🗑 Planning leegmaken</button>';
-  h+='<div class="seg"><button type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Herstel">↶ Herstel</button><button type="button" data-redo="1" '+(REDO.length?'':'disabled')+' title="Opnieuw">↷ Opnieuw</button></div>';
+  h+='<div class="seg"><button type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Herstel">↶ Herstel</button><button type="button" data-undo10="1" '+(UNDO.length>1?'':'disabled')+' title="10 stappen terug">↶10</button><button type="button" data-redo="1" '+(REDO.length?'':'disabled')+' title="Opnieuw">↷ Opnieuw</button></div>';
   h+='<div class="seg" role="group" aria-label="Werkwijze"><button type="button" data-mode="normal" aria-pressed="'+(V.mode==='normal')+'">👆 Normaal</button><button type="button" data-mode="move" aria-pressed="'+(V.mode==='move')+'">↔ Verplaatsen</button><button type="button" data-mode="postit" aria-pressed="'+(V.mode==='postit')+'">🏷 Tekst/sticker</button><button type="button" data-mode="weather" aria-pressed="'+(V.mode==='weather')+'">🌧 Onwerkbaar</button><button type="button" data-mode="free" aria-pressed="'+(V.mode==='free')+'">🏖 Vrije dag</button><button type="button" data-mode="draw" aria-pressed="'+(V.mode==='draw')+'">✏️ Tekenen</button><button type="button" data-mode="erase" aria-pressed="'+(V.mode==='erase')+'">🧽 Gum</button></div>';
   h+='<div class="spacer"></div>'+(n?'<select data-bmovech="1" aria-label="Verplaats aangevinkte regels naar hoofdstuk" style="min-height:40px;font-weight:600"><option value="-">↪ '+n+' regel(s) naar hoofdstuk…</option>'+S.chapters.filter(function(c){return c.projectId===p.id;}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'<option value="__new">➕ Nieuw hoofdstuk…</option><option value="">Geen hoofdstuk (bovenaan)</option></select>':'')+'<button class="btn" type="button" data-bedit="1" '+(n?'':'disabled')+'>✎ Bewerk</button><button class="btn" type="button" data-bcopy="1" '+(n?'':'disabled')+'>⧉ Kopie</button><button class="btn danger'+(V.armed==='bdel'?' armed':'')+'" type="button" data-bdel="1" '+(n?'':'disabled')+'>🗑 '+(V.armed==='bdel'?'Zeker? ('+n+')':'Verwijder')+'</button></div>';
   }
@@ -2399,6 +2400,7 @@ document.addEventListener('click',function(e){
   if((el=t.closest('[data-mdel]'))){ if(!isAdmin()) return; var mu=el.getAttribute('data-mdel'); if(V.armed==='m'+mu){ V.armed=null; mut(function(){ S.access.members=members().filter(function(m){return m.uid!==mu;}); }); } else { V.armed='m'+mu; render(); setTimeout(function(){ if(V.armed==='m'+mu){ V.armed=null; render(); } },4000); } return; }
   if((el=t.closest('[data-tab]'))){ if(el.getAttribute('data-tab')!=='toegang') V.accShare=null; V.tab=el.getAttribute('data-tab'); V.armed=null; V.expMsg=''; render(); return; }
   if((el=t.closest('[data-mode]'))){ if(isUitv()&&['normal','postit'].indexOf(el.getAttribute('data-mode'))<0) return; var nm2=el.getAttribute('data-mode'); V.mode=(V.mode===nm2&&nm2!=='normal')?'normal':nm2; render(); return; }
+  if(t.closest('[data-undo10]')){ undoN(10); return; }
   if(t.closest('[data-undo]')){ undo(); return; }
   if(t.closest('[data-redo]')){ redo(); return; }
   if(t.closest('[data-full]')){ V.full=!V.full; window.scrollTo(0,0); render(); return; }
