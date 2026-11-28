@@ -437,6 +437,12 @@ body[data-role="projectleider"] [data-a="clear"],body[data-role="projectleider"]
   .uday{margin-left:0;margin-right:0}
 }
 .dlg.adr .adrin{max-height:70vh;overflow:auto}
+.dlg{box-sizing:border-box;overflow-x:hidden}
+.dlg .in,.dlg form{box-sizing:border-box;max-width:100%}
+.dlg input:not([type=checkbox]):not([type=radio]):not([type=color]),.dlg select,.dlg textarea{max-width:100%;box-sizing:border-box;min-width:0}
+.dlg .f>label{min-width:0}
+.dlg .btn{white-space:normal}
+.dlg .micb{width:auto;align-self:flex-start}
 @media (max-width:700px){
   .ov{padding:0}
   .dlg{box-sizing:border-box;overflow-x:hidden}
@@ -565,7 +571,7 @@ th{background:#EB6608}
     <button class="lg-btn lg-go" type="submit" id="lgBtn">Inloggen</button>
     <p class="lg-note"><a href="#" id="lgForgot">Wachtwoord vergeten?</a> · Geen inlog? Vraag de beheerder om een account.</p>
     
-    <p class="lg-ver" id="lgVer">versie 28-11-2026 16:47</p>
+    <p class="lg-ver" id="lgVer">versie 28-11-2026 19:53</p>
   </form>
 </div>
 <style>
@@ -1873,7 +1879,7 @@ function openPostit(tid,ds,r){
   h+='<label>Uren deze dag<input type="number" id="p_h" min="0" max="24" step="0.5" value="'+esc(hv)+'" placeholder="'+(+t.perDay||0)+' (standaard)"></label><label>Deel van de dag<select id="p_p"><option value="">Hele dag</option><option value="o"'+(dPart(t,ds)==='o'?' selected':'')+'>Ochtend</option><option value="m"'+(dPart(t,ds)==='m'?' selected':'')+'>Middag</option></select></label>';
   var curS=(v&&typeof v==='object'&&v.s)||'';
   h+='<div class="w"><span style="font-size:12px;color:var(--muted)">Sticker (alleen deze dag)</span><div class="seg">'+[['','Geen'],['geel','! Geel'],['rood','! Rood']].map(function(x){return '<button type="button" data-st="'+x[0]+'" aria-pressed="'+(curS===x[0])+'">'+x[1]+'</button>';}).join('')+'</div><input type="hidden" id="p_s" value="'+curS+'"></div>';
-  h+='<label class="w">Notitie (alleen deze dag)<textarea id="p_o" rows="2" placeholder="bijv. wacht op levering">'+esc((v&&typeof v==='object'&&v.o)||'')+'</textarea><button type="button" class="btn mic micb" data-mic="p_o">🎤 Inspreken</button></label>';
+  h+='<input type="hidden" id="p_o" value="'+esc((v&&typeof v==="object"&&v.o)||'')+'">';
   if(dLoc(t,ds)){ var oa=adrOpen(t.projectId,dLoc(t,ds)).length, na=adrList(t.projectId,dLoc(t,ds)).length; h+='<div class="w"><button type="button" class="btn" id="p_adr" style="width:100%">📒 Logboek adres '+esc(dLoc(t,ds))+' ('+na+(oa?', '+oa+' open':'')+') · opmerking of foto toevoegen'+(adrNew(t.projectId,dLoc(t,ds))?'<span class="rdot" title="Nieuw bericht"></span>':'')+'</button></div>'; }
   h+='<label class="chk w"><input type="checkbox" id="p_d"'+(isD(v)?' checked':'')+(canTick(t)?'':' disabled')+'> Afgevinkt (gereed)'+((v&&typeof v==='object'&&v.d&&v.dt)?' <span class="hint" style="margin:0">om '+hhmm(v.dt)+(v.du?' door '+esc(whoName(v.du)):'')+'</span>':'')+(canTick(t)?'':' <span class="hint" style="margin:0">(niet jouw vakgebied)</span>')+'</label>';
   h+='<label class="w">Toepassen op<select id="p_scope"><option value="day">Alleen deze dag</option><option value="run">Dit hele stuk ('+((runs(t)[r]||[]).length)+' dagen)</option><option value="all">Hele taak ('+tCount(t)+' dagen)</option></select></label>';
