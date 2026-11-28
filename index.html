@@ -796,6 +796,32 @@ function fotoGet(id,cb){ if(FOTOC[id]){ cb(FOTOC[id]); return; } if(!DBH){ try{ 
   DBH.doc('planner/foto_'+id).get().then(function(sn){ var d=snapData(sn); if(d&&d.img){ FOTOC[id]=d.img; cb(d.img); } else cb(null); }).catch(function(){ cb(null); }); }
 function fotoPut(id,img,meta,cb){ FOTOC[id]=img; if(!DBH){ try{ localStorage.setItem('bouwplanner.foto.'+id,img); }catch(e){} cb(true); return; }
   var o={img:img,t:Date.now()}; for(var k in meta) o[k]=meta[k]; DBH.doc('planner/foto_'+id).set(o).then(function(){ cb(true); }).catch(function(){ cb(false); }); }
+function printAdr(pid,nm){
+  var pr=(S.projects||[]).filter(function(x){return x.id===pid;})[0]||{}, L=adrList(pid,nm), roots=L.filter(function(e){return !e.re;}), ids=[];
+  L.forEach(function(e){ if(e.k==='foto'&&e.f) ids.push(e.f); });
+  var imgs={}, left=ids.length;
+  var go=function(){
+    var e2=function(x){ return esc(x==null?'':x); };
+    var h='<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Logboek adres '+e2(nm)+'</title><style>body{font:13px/1.45 Arial,sans-serif;color:#1D1D1B;margin:18mm 14mm}h1{font-size:20px;margin:0 0 2px}.sub{color:#666;margin:0 0 14px}.e{border-top:1px solid #ccc;padding:8px 0;page-break-inside:avoid}.m{color:#666;font-size:11px}.r{margin:4px 0 0 16px}.ok{color:#1F7A4A;font-weight:700}.op{color:#B35A00;font-weight:700}img{max-width:100%;max-height:70mm;margin-top:6px;display:block}</style></head><body>';
+    h+='<h1>Logboek · adres '+e2(nm)+'</h1><p class="sub">'+e2((pr.nr?pr.nr+' ':'')+(pr.name||''))+' · afgedrukt '+e2(fmtDT(Date.now()))+'</p>';
+    if(!roots.length) h+='<p>Nog niets vastgelegd voor dit adres.</p>';
+    roots.forEach(function(e){
+      h+='<div class="e"><div>'+(e.k==='opm'?'<b>Opmerking'+(e.vg?' voor '+e2(e.vg):'')+'</b> <span class="'+(e.done?'ok':'op')+'">'+(e.done?'✓ afgehandeld'+(e.dAt?' door '+e2(whoName(e.dBy))+' '+e2(fmtDT(e.dAt)):''):'open')+'</span>':(e.k==='foto'?'<b>Foto</b>':'<b>Bericht</b>'))+'</div>';
+      if(e.t) h+='<div>'+e2(e.t)+'</div>';
+      if(e.k==='foto'&&imgs[e.f]) h+='<img src="'+imgs[e.f]+'">';
+      h+='<div class="m">'+e2(whoName(e.by))+' · '+e2(fmtDT(e.at))+(e.ctx?' · '+e2(e.ctx):'')+'</div>';
+      L.filter(function(x){return x.re===e.id;}).forEach(function(r){ h+='<div class="r">↳ <b>'+e2(whoName(r.by))+'</b> '+e2(r.t||'')+' <span class="m">· '+e2(fmtDT(r.at))+'</span>'+(r.k==='foto'&&imgs[r.f]?'<img src="'+imgs[r.f]+'">':'')+'</div>'; });
+      h+='</div>';
+    });
+    h+='</body></html>';
+    var fr=document.createElement('iframe'); fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(fr);
+    var d=fr.contentWindow.document; d.open(); d.write(h); d.close();
+    setTimeout(function(){ try{ fr.contentWindow.focus(); fr.contentWindow.print(); }catch(x){ toast('Afdrukken lukt niet op dit apparaat.'); } setTimeout(function(){ if(fr.parentNode) fr.parentNode.removeChild(fr); },60000); },350);
+  };
+  if(!left){ go(); return; }
+  toast('Foto\'s worden geladen…');
+  ids.forEach(function(id){ fotoGet(id,function(d){ if(d) imgs[id]=d; if(--left===0) go(); }); });
+}
 function openAdr(pid,l,ctx){
   var k=akey(l); if(!k) return; var nm=String(l).trim();
   var seenLo=adrSeen()[pid+'|'+k]||(Date.now()-7*864e5), lastId=null;
@@ -824,7 +850,7 @@ function openAdr(pid,l,ctx){
     h+='</div><div class="anew"><textarea id="a_t" rows="2" placeholder="Schrijf een opmerking over dit adres…"></textarea><button type="button" class="btn mic micb" data-mic="a_t">🎤 Inspreken</button>';
     h+='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><select id="a_vg" aria-label="Voor welk vakgebied"><option value="">Voor iedereen</option>'+Object.keys(vgs).sort().map(function(v){return '<option value="'+esc(v)+'"'+(ctx&&ctx.vg&&String(ctx.vg).trim().toLowerCase()===String(v).trim().toLowerCase()?' selected':'')+'>Voor '+esc(v)+'</option>';}).join('')+'</select>';
     h+='<button type="button" class="btn save" id="a_opm">✔ Opmerking (af te vinken)</button><label class="btn" style="cursor:pointer">📷 Foto<input type="file" accept="image/*" id="a_foto" hidden></label><span id="a_st" class="hint" style="margin:0"></span></div></div>';
-    h+='<div class="acts"><span class="spacer"></span><button class="btn" type="button" id="a_close">Sluiten</button></div></div></div>';
+    h+='<div class="acts"><button class="btn" type="button" id="a_print">🖨 Afdrukken</button><span class="spacer"></span><button class="btn" type="button" id="a_close">Sluiten</button></div></div></div>';
     document.getElementById('modal').innerHTML=h;
     document.querySelectorAll('#ov img[data-foto]').forEach(function(im){ fotoGet(im.getAttribute('data-foto'),function(d){ if(d){ im.src=d; } else im.alt='Foto niet gevonden'; }); });
   };
@@ -837,6 +863,7 @@ function openAdr(pid,l,ctx){
   var md=document.getElementById('modal');
   md.onclick=function(e){ var t=e.target, b;
     if(t.id==='a_tog'){ hideL=!hideL; draw(); return; }
+    if(t.id==='a_print'){ printAdr(pid,nm); return; }
     if((b=t.closest('[data-adel]'))){ if(!canDel()) return; var did=b.getAttribute('data-adel');
       if(armedDel!==did){ armedDel=did; draw(); return; }
       var key=pid+'|'+akey(nm);
