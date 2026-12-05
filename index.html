@@ -368,7 +368,7 @@ tbody tr.click{cursor:pointer} tbody tr.click:hover{background:var(--soft)}
 .noacc h2{margin-bottom:10px}.noacc p{margin:0 0 8px}
 body[data-role="uitvoerder"] [data-mode]:not([data-mode="normal"]):not([data-mode="postit"]),
 body[data-role="uitvoerder"] .lab [data-edit],body[data-role="uitvoerder"] .xdel,body[data-role="uitvoerder"] .grip,
-body[data-role="uitvoerder"] .lab input[type=checkbox],body[data-role="uitvoerder"] [data-bedit],body[data-role="uitvoerder"] [data-bcopy],
+body[data-role="uitvoerder"] .lab input[type=checkbox],body[data-role="uitvoerder"] [data-bedit],body[data-role="uitvoerder"] [data-bcopy],body[data-role="uitvoerder"] [data-multi],
 body[data-role="uitvoerder"] [data-bdel],body[data-role="uitvoerder"] .row.add,body[data-role="uitvoerder"] .blk .hd{display:none!important}
 body[data-role="uitvoerder"] .lab .sw{pointer-events:none}
 body[data-role="projectleider"] [data-a="addp"],body[data-role="projectleider"] [data-delp],
@@ -1465,7 +1465,7 @@ function viewPlanning(){
   h+='<div class="tools">';
   h+='<div class="seg"><button type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Laatste wijziging ongedaan maken">↶ Ongedaan</button><button type="button" data-undo10="1" '+(UNDO.length>1?'':'disabled')+' title="10 stappen terug">↶10</button><button type="button" data-redo="1" '+(REDO.length?'':'disabled')+' title="Opnieuw doen">↷ Opnieuw</button></div>';
   h+='<div class="seg" role="group" aria-label="Werkwijze"><button type="button" data-mode="normal" aria-pressed="'+(V.mode==='normal')+'">👆 Normaal</button><button type="button" data-mode="move" aria-pressed="'+(V.mode==='move')+'" title="Vakjes selecteren, verplaatsen, huisnummer invullen">↔ Selecteren & verplaatsen</button><button type="button" data-mode="postit" aria-pressed="'+(V.mode==='postit')+'" title="Tik op een vakje om de dag te openen: tekst, sticker, opmerking">🏷 Dag openen</button><button type="button" data-mode="draw" aria-pressed="'+(V.mode==='draw')+'">✏️ Tekenen</button><button type="button" data-mode="erase" aria-pressed="'+(V.mode==='erase')+'">🧽 Gum</button></div>';
-  h+='<div class="spacer"></div>'+(n?'<select data-bmovech="1" aria-label="Verplaats aangevinkte regels naar hoofdstuk" style="min-height:40px;font-weight:600"><option value="-">↪ '+n+' regel(s) naar hoofdstuk…</option>'+S.chapters.filter(function(c){return c.projectId===p.id;}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'<option value="__new">➕ Nieuw hoofdstuk…</option><option value="">Geen hoofdstuk (bovenaan)</option></select>':'')+'<button class="btn" type="button" data-bedit="1" '+(n?'':'disabled')+'>✎ Bewerk</button><button class="btn" type="button" data-bcopy="1" '+(n?'':'disabled')+'>⧉ Kopie</button><button class="btn danger'+(V.armed==='bdel'?' armed':'')+'" type="button" data-bdel="1" '+(n?'':'disabled')+'>🗑 '+(V.armed==='bdel'?'Zeker? ('+n+')':'Verwijder')+'</button></div>';
+  h+='<div class="spacer"></div>'+(n?'<select data-bmovech="1" aria-label="Verplaats aangevinkte regels naar hoofdstuk" style="min-height:40px;font-weight:600"><option value="-">↪ '+n+' regel(s) naar hoofdstuk…</option>'+S.chapters.filter(function(c){return c.projectId===p.id;}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'<option value="__new">➕ Nieuw hoofdstuk…</option><option value="">Geen hoofdstuk (bovenaan)</option></select>':'')+'<button class="btn" type="button" data-bedit="1" '+(n?'':'disabled')+'>✎ Bewerk</button><button class="btn" type="button" data-bcopy="1" '+(n?'':'disabled')+'>⧉ Kopie</button><button class="btn" type="button" data-multi="1" '+(n?'':'disabled')+' title="Geselecteerde regels kopiëren voor meer woningen, elk met eigen huisnummer">🏠 Naar woningen…</button><button class="btn danger'+(V.armed==='bdel'?' armed':'')+'" type="button" data-bdel="1" '+(n?'':'disabled')+'>🗑 '+(V.armed==='bdel'?'Zeker? ('+n+')':'Verwijder')+'</button></div>';
   }
   h+='<details class="mact" id="moreAct"'+((V.mode==='weather'||V.mode==='free')?' open':'')+'><summary>Meer acties</summary><div class="mobbody"><div class="tools">';
   h+='<button class="btn" type="button" data-exp="pdf">🖨 PDF</button><button class="btn" type="button" data-exp="xlsx">📊 Excel</button>';
@@ -2207,6 +2207,52 @@ function addrList(o){
   return out;
 }
 function setLbl(t,k,txt){ var cur=t.days[k], o=(cur&&typeof cur==='object')?cur:{d:isD(cur)?1:0}; o.l=txt; if(o.h==null&&!o.l&&!o.o&&!o.s&&!o.p&&!o.dt) t.days[k]=o.d; else t.days[k]=o; }
+function openMulti(){
+  var p=curProj(); if(!p) return;
+  var src=V.chk.map(T).filter(function(t){return t&&t.projectId===p.id;}).sort(function(a,b){return (a.ord||0)-(b.ord||0);});
+  if(!src.length){ toast('Vink eerst regels aan.'); return; }
+  var nd=0; src.forEach(function(t){ nd+=Object.keys(t.days).length; });
+  var h='<div class="ov" id="ov"><form class="dlg" id="frm" style="max-width:520px"><h2>Planning kopiëren naar woningen</h2><div class="in">';
+  h+='<p class="hint" style="margin:0 0 10px"><b>'+src.length+'</b> regel(s) met <b>'+nd+'</b> dag(en) worden gekopieerd voor elke woning. Alles blijft ongedaan te maken.</p>';
+  h+='<div class="seg" role="group" style="margin-bottom:10px"><button type="button" data-mm="tel" aria-pressed="true">Doortellen</button><button type="button" data-mm="lijst" aria-pressed="false">Lijst plakken</button></div>';
+  h+='<div id="m_tel"><div class="f" style="grid-template-columns:1fr 1fr 1fr 1fr"><label>Eerste nr.<input type="number" id="m_st" inputmode="numeric" value="44"></label><label>Stap<input type="number" id="m_sp" inputmode="numeric" value="2"></label><label>Aantal<input type="number" id="m_n" inputmode="numeric" min="1" max="200" value="4"></label><label>Toev.<input type="text" id="m_tv" placeholder="A"></label></div></div>';
+  h+='<div id="m_lst" hidden><label>Eén huisnummer per regel<textarea id="m_ls" rows="6" placeholder="44\\n46\\n48"></textarea></label></div>';
+  h+='<div class="f" style="grid-template-columns:1fr 1fr;margin-top:10px"><label>Woningen per ronde<input type="number" id="m_g" inputmode="numeric" min="1" max="50" value="1"></label><label>Volgende ronde na (werkdagen)<input type="number" id="m_i" inputmode="numeric" min="0" max="200" value="3"></label></div>';
+  h+='<p class="hint" style="margin:2px 0 8px">Bijv. 2 woningen per ronde, volgende ronde na 3 werkdagen: woning 1+2 starten samen, woning 3+4 drie dagen later.</p>';
+  h+='<label class="chk"><input type="checkbox" id="m_src" checked> Eerste nummer hoort bij de aangevinkte regels zelf</label>';
+  h+='<label class="chk"><input type="checkbox" id="m_ch" checked> Eigen hoofdstuk per woning ("Woning 46")</label>';
+  h+='<p id="m_prev" style="margin:10px 0 0;font-size:13px"></p>';
+  h+='</div><div class="acts"><span class="spacer"></span><button class="btn" type="button" id="m_cancel">Annuleer</button><button class="btn save" type="submit" id="m_ok">Kopiëren</button></div></form></div>';
+  document.getElementById('modal').innerHTML=h;
+  var $=function(x){return document.getElementById(x);}, mode='tel';
+  var opts=function(){ return {mode:mode,straat:'',start:$('m_st').value,stap:$('m_sp').value,toev:$('m_tv').value.trim(),lijst:$('m_ls').value,aantal:Math.max(1,Math.min(200,parseInt($('m_n').value,10)||1))}; };
+  var plan=function(){ var L=addrList(opts()), g=Math.max(1,parseInt($('m_g').value,10)||1), iv=Math.max(0,parseInt($('m_i').value,10)||0), useSrc=$('m_src').checked, out=[];
+    L.forEach(function(num,i){ if(i===0&&useSrc){ out.push({num:num,src:true,off:0}); return; } out.push({num:num,src:false,off:Math.floor((i+(useSrc?0:1))/g)*iv}); }); return out; };
+  var upd=function(){ var pl=plan(), cp=pl.filter(function(x){return !x.src;}).length;
+    $('m_prev').innerHTML=pl.length?('Huisnummers: <b>'+esc(pl.slice(0,8).map(function(x){return x.num;}).join(', '))+(pl.length>8?' …':'')+'</b><br>'+cp+' kopie'+(cp===1?'':'ën')+' van '+src.length+' regel(s) = <b>'+(cp*src.length)+'</b> nieuwe regels'):'<span style="color:#B42318">Geen huisnummers ingevuld.</span>'; $('m_ok').disabled=!pl.length; };
+  document.querySelectorAll('[data-mm]').forEach(function(b){ b.addEventListener('click',function(){ mode=b.getAttribute('data-mm'); document.querySelectorAll('[data-mm]').forEach(function(x){ x.setAttribute('aria-pressed',x===b?'true':'false'); }); $('m_tel').hidden=mode!=='tel'; $('m_lst').hidden=mode!=='lijst'; upd(); }); });
+  ['m_st','m_sp','m_n','m_tv','m_ls','m_g','m_i','m_src','m_ch'].forEach(function(id){ $(id).addEventListener('input',upd); $(id).addEventListener('change',upd); });
+  upd();
+  $('m_cancel').addEventListener('click',closeModal);
+  $('ov').addEventListener('click',function(e){ if(e.target.id==='ov') closeModal(); });
+  $('frm').addEventListener('submit',function(e){ e.preventDefault(); var pl=plan(); if(!pl.length) return; var wch=$('m_ch').checked; closeModal();
+    mut(function(){
+      var mx=-1; S.tasks.forEach(function(t){ if(t.projectId===p.id&&t.ord!=null&&t.ord>mx) mx=t.ord; });
+      var setL=function(days,num){ for(var k in days){ var v=days[k], o=(v&&typeof v==='object')?v:{d:isD(v)?1:0}; o.l=num; days[k]=o; } };
+      pl.forEach(function(x){
+        if(x.src){ src.forEach(function(t){ setL(t.days,x.num); }); return; }
+        var cid=''; if(wch){ var nm='Woning '+x.num, ex=S.chapters.filter(function(c){return c.projectId===p.id&&c.name===nm;})[0]; if(!ex){ ex={id:uid(),projectId:p.id,name:nm}; S.chapters.push(ex); } cid=ex.id; }
+        src.forEach(function(t){
+          var c=JSON.parse(JSON.stringify(t)); c.id=uid(); c.ms=''; if(wch) c.chap=cid; c.ord=++mx; c.days={};
+          for(var k in t.days){ var v=fresh(t.days[k]), o=(v&&typeof v==='object')?v:{d:0}; var cl={d:0}; if(o.h!=null) cl.h=o.h; if(o.p) cl.p=o.p; cl.l=x.num; c.days[F(shiftWd(P(k),x.off))]=cl; }
+          S.tasks.push(c);
+        });
+      });
+      renumber(p.id);
+    },'planning gekopieerd naar woningen');
+    V.chk=[]; render(); toast('Gekopieerd naar '+pl.filter(function(x){return !x.src;}).length+' woning(en)');
+  });
+}
 function openAddr(){
   var days=selDays(); if(!days.length) return;
   var h='<div class="ov" id="ov"><form class="dlg" id="frm" style="max-width:520px"><h2>Adressen in balken zetten</h2><div class="in">';
@@ -2443,7 +2489,7 @@ document.addEventListener('click',function(e){
   if((el=t.closest('[data-mic]'))){ e.preventDefault(); var mt=document.getElementById(el.getAttribute('data-mic')); if(mt) dictate(el,mt); return; }
   if(t.closest('#modal')) return;
   if(t.closest('.nrin,.stin,.grip')) return;
-  if(isUitv()&&t.closest('[data-addt],[data-addph],[data-edit],[data-deltask],[data-delch],[data-bedit],[data-bcopy],[data-bdel],[data-paste]')) return;
+  if(isUitv()&&t.closest('[data-addt],[data-addph],[data-edit],[data-deltask],[data-delch],[data-bedit],[data-bcopy],[data-multi],[data-bdel],[data-paste]')) return;
   if((el=t.closest('[data-vmode]'))){ var vm=el.getAttribute('data-vmode'); var me0=myMember(); if(!me0) return; mut(function(){ me0.view=vm; }); return; }
   if(t.closest('[data-clearp]')){ if(isUitv()) return; openClear(); return; }
   if((el=t.closest('[data-uoff]'))){ var uv=+el.getAttribute('data-uoff'); V.uOff=uv?(V.uOff||0)+uv:0; render(); return; }
@@ -2504,6 +2550,7 @@ document.addEventListener('click',function(e){
   if((el=t.closest('[data-deltask]'))){ var dt2=el.getAttribute('data-deltask'); if(V.armed==='t'+dt2){ V.armed=null; mut(function(){ S.tasks=S.tasks.filter(function(x){return x.id!==dt2;}); V.chk=V.chk.filter(function(x){return x!==dt2;}); }); } else { V.armed='t'+dt2; render(); setTimeout(function(){ if(V.armed==='t'+dt2){ V.armed=null; render(); } },4000); } return; }
   if((el=t.closest('[data-edit]'))){ openEdit(el.getAttribute('data-edit')); return; }
   if(t.closest('[data-bedit]')){ openBulk(); return; }
+  if(t.closest('[data-multi]')){ openMulti(); return; }
   if(t.closest('[data-bcopy]')){ V.tclip=V.chk.map(function(id){return JSON.parse(JSON.stringify(T(id)));}).filter(Boolean); V.mode='normal'; render(); return; }
   if(V.mode==='free'&&(el=t.closest('[data-wday]'))){ var fds=el.getAttribute('data-wday'), fmsg=''; mut(function(){ fmsg=toggleFree(fds); }); if(fmsg){ V.expMsg=fmsg; render(); } return; }
   if(V.mode==='weather'&&(el=t.closest('[data-wday]'))){ var wds=el.getAttribute('data-wday'), msg=''; mut(function(){ msg=toggleWeather(wds); }); if(msg){ V.expMsg=msg; render(); } return; }
