@@ -2602,7 +2602,7 @@ document.addEventListener('change',function(e){
   if(t.hasAttribute&&t.hasAttribute('data-mdn')){ if(!isAdmin()) return; var mu=t.getAttribute('data-mdn'), dv=t.value, on=t.checked; mut(function(){ members().forEach(function(m){ if(m.uid!==mu) return; m.dnames=(m.dnames||[]).filter(function(x){return x!==dv;}); if(on) m.dnames.push(dv); }); }); return; }
   if(t.hasAttribute&&t.hasAttribute('data-mdisc')){ if(!isAdmin()) return; var md=t.getAttribute('data-mdisc'); mut(function(){ members().forEach(function(m){ if(m.uid!==md) return; m.discs=m.discs||[]; var i=m.discs.indexOf(t.value); if(t.checked&&i<0) m.discs.push(t.value); if(!t.checked&&i>=0) m.discs.splice(i,1); }); }); return; }
   if(t.hasAttribute&&(t.hasAttribute('data-mnaam')||t.hasAttribute('data-mbedr'))){ if(!isAdmin()) return; var isN=t.hasAttribute('data-mnaam'), mn=t.getAttribute(isN?'data-mnaam':'data-mbedr'); mut(function(){ members().forEach(function(m){ if(m.uid===mn){ if(isN) m.naam=t.value.trim(); else m.bedrijf=t.value.trim(); } }); }); return; }
-  if(t.id==='viewAs'){ V.viewAsUid=t.value||null; V.pid=null; V.chk=[]; V.tab='planning'; render(); return; }
+  if(t.id==='viewAs'){ V.viewAsUid=t.value||null; V.pid=null; V.chk=[]; V.tab=(role()==='uitvoerder')?'uitv':'planning'; render(); return; }
   if(t.id==='pSel'){ V.pid=t.value; V.chk=[]; loadView(); render(); return; }
   if(t.id==='pWeeks'){ V.weeks=Math.max(1,Math.min(260,Math.round(+t.value||1))); keepView(); render(); return; }
   if(t.id==='pWk'||t.id==='pYr'){ var w=Math.max(1,Math.min(53,Math.round(+document.getElementById('pWk').value||1))), y=Math.round(+document.getElementById('pYr').value||2026);
