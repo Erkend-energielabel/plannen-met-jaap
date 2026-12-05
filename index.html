@@ -1578,10 +1578,11 @@ function runIdx(t,ds){ var r=runs(t); for(var i=0;i<r.length;i++){ if(r[i].index
 function viewUitv(){
   var p=curProj(); if(!p) return '<div class="card"><div class="empty">Geen project.</div></div>';
   var D=uDays(), tdS=F(today()), ts=ptasks(p.id), nrOf={}; ts.forEach(function(t,i){nrOf[t.id]=i+1;});
-  var h='<div class="ptitle"><select id="pSel" class="ptsel" aria-label="Project">'+VP().map(function(q){return '<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc((q.nr?q.nr+' · ':'')+q.name)+'</option>';}).join('')+'</select><button class="btn" type="button" data-exp="xlsx">📊 Excel</button><button class="btn" type="button" data-undo="1" '+(UNDO.length?'':'disabled')+'>↶ Ongedaan</button></div>';
+  var h='<div class="ptitle"><select id="pSel" class="ptsel" aria-label="Project">'+VP().map(function(q){return '<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc((q.nr?q.nr+' · ':'')+q.name)+'</option>';}).join('')+'</select>'+(isUitv()?'':'<button class="btn" type="button" data-exp="xlsx">📊 Excel</button>')+'<button class="btn" type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Laatste wijziging ongedaan maken">↶ Ongedaan</button></div>';
   var off=V.uOff||0, d0=new Date(D[0]), d1=new Date(D[D.length-1]);
-  h+='<div class="unav"><button type="button" class="btn" data-uoff="-1">◀ Vorige week</button><button type="button" class="btn'+(off?'':' on')+'" data-uoff="0">Nu</button><button type="button" class="btn" data-uoff="1">Volgende week ▶</button></div>';
-  if(off) h+='<p class="hint" style="margin:0 0 8px;text-align:center">'+d0.getUTCDate()+' '+MONF[d0.getUTCMonth()]+' t/m '+d1.getUTCDate()+' '+MONF[d1.getUTCMonth()]+'</p>';
+  h+='<div class="unav"><button type="button" class="btn" data-uoff="-1">◀ Vorige</button><button type="button" class="btn'+(off?'':' on')+'" data-uoff="0">Vandaag</button><button type="button" class="btn" data-uoff="1">Volgende ▶</button></div>';
+  h+='<p class="hint" style="margin:0 0 4px;text-align:center"><b>Week '+wkNr(D[0])+'</b> · '+d0.getUTCDate()+' '+MONF[d0.getUTCMonth()]+' t/m '+d1.getUTCDate()+' '+MONF[d1.getUTCMonth()]+'</p>';
+  h+='<p class="hint" style="margin:0 0 10px;text-align:center;line-height:1.5">☐ Tik het vakje om af te vinken · Tik op de taak voor details · 📒 Opmerkingen van het adres</p>';
   D.forEach(function(ms){
     var ds=F(ms), list=ts.filter(function(t){return ds in t.days;}), hol=holOn(ds,'__none__');
     var done=list.filter(function(t){return isD(t.days[ds]);}).length, hrs=0; list.forEach(function(t){ hrs+=dHrs(t,ds); });
@@ -1610,8 +1611,8 @@ function uItem(t,ds,nr,showDate){
   h+='<button type="button" class="ubody" data-upost="'+t.id+'|'+ds+'">'+'<span class="urow">'+(d?'<span class="udisc">'+esc(d.name)+'</span>':'<span class="udisc">Geen vakgebied</span>')+(function(){ var c=chgOf(t,ds); return c?'<span class="uchg '+c.k+'">'+(c.k==='nieuw'?'NIEUW':'AANGEPAST')+'</span>':''; })()+'</span><span class="unm">'+nr+'. '+esc(t.name)+'</span><span class="umeta">'+(showDate?esc(shortD(ds))+' · ':'')+(done&&o.dt?'<b style="color:#111">✓ '+hhmm(o.dt)+(new Date(o.dt).toDateString()!==new Date().toDateString()?' ('+new Date(o.dt).getDate()+'-'+(new Date(o.dt).getMonth()+1)+')':'')+(o.du?' · '+esc(whoName(o.du)):'')+'</b> · ':'')+dHrs(t,ds)+' uur'+(dPart(t,ds)?' · '+(dPart(t,ds)==='o'?'ochtend':'middag'):'')+'</span>'+(o.o?'<span class="unote">'+esc(o.o)+'</span>':'')+(loc?adrNotes(t.projectId,loc,d&&d.name):'')+(done?'<span class="udone">✓ GEREED</span>':'')+'</button>'+(loc?(function(){ var dn=d?d.name:'', op=adrOpen(t.projectId,loc,dn), na=adrList(t.projectId,loc).length;
     return '<div class="ucm" style="padding:0">'
       +'<button type="button" class="ulogi" data-uadr="'+esc(t.projectId)+'|'+esc(loc)+'|'+esc(dn)+'|'+esc(t.name)+'" aria-label="Logboek adres '+esc(loc)+'" title="Logboek adres '+esc(loc)+'">📒'+(na?'<small>'+na+'</small>':'')+(adrNew(t.projectId,loc)?'<span class="rnew"></span>':'')+'</button></div>'; })():'');
-  if(loc) h+='<span class="uhn" title="Huisnummer / adres"><small>Nr.</small>'+esc(loc)+'</span>';
-  if(o.s) h+='<span class="ustk '+esc(o.s)+'">!</span>';
+  if(loc) h+='<span class="uhn" title="Huisnummer / adres"><small>Adres</small>'+esc(loc)+'</span>';
+  if(o.s) h+='<span class="ustk '+esc(o.s)+'" title="'+(o.s==='rood'?'Rood: dringend':'Geel: let op')+'">!</span>';
   return h+'</div>';
 }
 function viewToegang(){
