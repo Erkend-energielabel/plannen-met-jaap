@@ -688,7 +688,9 @@ function uid(){return Math.random().toString(36).slice(2,9);}
 function parseDate(s){s=(s||'').trim();var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return F(Date.UTC(+m[1],+m[2]-1,+m[3]));m=s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);if(m)return F(Date.UTC(+m[3],+m[2]-1,+m[1]));return null;}
 
 /* ---------- data ---------- */
-function defDisc(){return [{id:'d1',name:'Loodgieter',color:'#2F7DA8'},{id:'d2',name:'Tegelzetter',color:'#9C4929'},{id:'d3',name:'Elektricien',color:'#B98300'},{id:'d4',name:'Timmerman',color:'#1F7A4A'}];}
+var TRADES=[[/loodgiet|sanitair/i,'#2D9CDB'],[/elektr/i,'#F5B301'],[/\bcv\b|c\.v\.|installat|monteur|warmte|verwarm|ketel|radiator/i,'#EF4B4B'],[/tegel/i,'#14B8A6'],[/timmer|houtbouw|kozijn/i,'#B07A4F'],[/schilder|verf/i,'#8B5CF6'],[/stukadoor|stuc/i,'#EC4899'],[/metsel|voeg/i,'#E8743B'],[/sloop|grond|beton/i,'#6B7280'],[/dak/i,'#64748B'],[/vloer|dekvloer/i,'#84CC16'],[/isolat/i,'#A3E635']];
+function tradeColor(name){ for(var i=0;i<TRADES.length;i++){ if(TRADES[i][0].test(String(name||''))) return TRADES[i][1]; } return null; }
+function defDisc(){return [{id:'d1',name:'Loodgieter',color:'#2D9CDB'},{id:'d2',name:'Tegelzetter',color:'#14B8A6'},{id:'d3',name:'Elektricien',color:'#F5B301'},{id:'d4',name:'Timmerman',color:'#B07A4F'}];}
 function mk(id,pid,chap,name,person,disc,startMs,n,doneN,perDay){
   var t={id:id,projectId:pid,chap:chap,name:name,personId:person,disc:disc,perDay:perDay||8,note:'',days:{}};
   var ms=startMs; while(isWE(ms)) ms=nextWd(ms);
@@ -741,6 +743,10 @@ function migrate(o){
   o.people=o.people||[];o.holidays=o.holidays||[];o.disciplines=o.disciplines||defDisc();o.chapters=o.chapters||[];
   o.people.forEach(function(p,i){ if(!p.color) p.color=PAL[(i+2)%PAL.length]; });
   [o.disciplines,o.people,o.projects].forEach(function(arr){ (arr||[]).forEach(function(x){ var m=x&&x.color&&CMAP[String(x.color).toLowerCase()]; if(m) x.color=m; }); });
+  if((o.colv||0)<2){ o.colv=2; var used={}; o.disciplines.forEach(function(d){ var tc=tradeColor(d.name); if(tc) d.color=tc; });
+    o.disciplines.forEach(function(d){ if(!tradeColor(d.name)) used[String(d.color).toLowerCase()]=(used[String(d.color).toLowerCase()]||0)+1; });
+    var tcs={}; o.disciplines.forEach(function(d){ if(tradeColor(d.name)) tcs[d.color.toLowerCase()]=1; });
+    var seen={}; o.disciplines.forEach(function(d){ if(tradeColor(d.name)) return; var k=String(d.color).toLowerCase(); if(tcs[k]||seen[k]){ var f=PAL.filter(function(c){ return !tcs[c.toLowerCase()]&&!seen[c.toLowerCase()]; })[0]; if(f){ d.color=f; k=f.toLowerCase(); } } seen[k]=1; }); }
   o.tasks.forEach(function(t){
     if(!t.days){
       var d={}, done=t.done||[], all=+t.progress>=100;
@@ -1920,7 +1926,7 @@ function openXlsImp(X,wb){
         var dm={}; discsOf(p.id).forEach(function(d){ dm[d.name.toLowerCase()]=d.id; });
         var cm={}; S.chapters.filter(function(c){return c.projectId===p.id;}).forEach(function(c){ cm[c.name.trim().toLowerCase()]=c.id; });
         items.forEach(function(x){
-          var did=''; if(x.disc){ var k=x.disc.toLowerCase(); if(!dm[k]){ var nd={id:uid(),projectId:p.id,name:x.disc,color:PAL[(S.disciplines.length+4)%PAL.length]}; S.disciplines.push(nd); dm[k]=nd.id; } did=dm[k]; }
+          var did=''; if(x.disc){ var k=x.disc.toLowerCase(); if(!dm[k]){ var nd={id:uid(),projectId:p.id,name:x.disc,color:tradeColor(x.disc)||PAL[(S.disciplines.length+4)%PAL.length]}; S.disciplines.push(nd); dm[k]=nd.id; } did=dm[k]; }
           var cid=''; if(x.chap){ var ck=x.chap.toLowerCase(); if(!cm[ck]){ var nc={id:uid(),projectId:p.id,name:x.chap}; S.chapters.push(nc); cm[ck]=nc.id; } cid=cm[ck]; }
           S.tasks.push({id:uid(),projectId:p.id,chap:cid,name:x.name,personId:'',disc:did,perDay:8,note:x.note||'',days:xlsDays(x.ser,d1,hn),thruHol:false,ms:'',ord:++mx});
         });
