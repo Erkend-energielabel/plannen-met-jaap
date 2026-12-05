@@ -135,8 +135,8 @@
 </script>
 <style>
 :root{
-  --bg:#FFF1E4; --surface:#FFFFFF; --field:#FFF6EC; --ink:#1D1D1B; --muted:#717171; --line:#FBDDBF; --line2:#F2A866;
-  --accent:#EB6608; --rust:#B8500A; --soft:#FFE0C2; --head:#1D1D1B; --good:#1F7A4A; --warn:#B98300; --bad:#B42318; --today:#E53935;
+  --bg:#FFF8F2; --surface:#FFFFFF; --field:#FFFBF7; --ink:#1D1D1B; --muted:#717171; --line:#FCE6D2; --line2:#F6B67E;
+  --accent:#F26B0F; --rust:#C75A0C; --soft:#FFEAD6; --head:#1D1D1B; --good:#1F7A4A; --warn:#B98300; --bad:#B42318; --today:#E53935;
   --display:"Barlow Semi Condensed",Arial,sans-serif;
   --body:"Lexend",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
   color-scheme:light;
@@ -255,7 +255,7 @@ body.full header.top,body.full .rule,body.full nav.tabs,body.full #dayinfo,body.
 .lnk{border:0;background:none;color:var(--muted);font-size:12px;padding:4px 8px 4px 52px}
 .lnk:hover{color:var(--accent)}
 .sumbar{position:absolute;top:14px;height:6px;border-radius:3px;background:color-mix(in srgb,var(--rust) 45%,transparent)}
-.blk{position:absolute;top:5px;width:calc(var(--cw) - 4px);height:24px;border-radius:4px;background:color-mix(in srgb,var(--c) 65%,transparent);border:1px solid var(--c);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.35);
+.blk{position:absolute;top:5px;width:calc(var(--cw) - 4px);height:24px;border-radius:4px;background:color-mix(in srgb,var(--c) 78%,#fff);border:1px solid color-mix(in srgb,var(--c) 88%,#000);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.3);
   font:600 10px/24px var(--body);text-align:center;z-index:2;touch-action:pan-x pan-y;cursor:pointer;user-select:none;-webkit-user-select:none;box-shadow:0 1px 1px rgba(0,0,0,.15)}
 .blk .loc{position:absolute;left:1px;right:1px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;font-weight:800;overflow:hidden;white-space:nowrap;text-align:center;letter-spacing:-.02em}
 .blk.tx .loc{padding-bottom:6px}
@@ -274,7 +274,7 @@ body.full header.top,body.full .rule,body.full nav.tabs,body.full #dayinfo,body.
 .blk .hr{position:absolute;left:2px;bottom:1px;font-size:7px;line-height:1;font-weight:600;opacity:.9}
 .blk{-webkit-touch-callout:none}
 .blk.done{font-size:14px;font-weight:700}
-.blk.done,.blk.nod.done{background:#1F7A4A!important;border:0!important;box-shadow:inset 0 0 0 2px #0E4D2C}
+.blk.done,.blk.nod.done{background:#22A56B!important;border:0!important;box-shadow:inset 0 0 0 2px #14764A}
 .blk.done::after{content:"✓";position:absolute;inset:0;z-index:2;pointer-events:none;display:flex;align-items:center;justify-content:center;color:#fff;font:900 22px/1 var(--body,inherit);text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .blk.done .ck{display:none}
 .blk .hit{position:absolute;top:-6px;bottom:-6px;left:0;right:0;z-index:1}
@@ -666,7 +666,8 @@ var MON=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'
 var MONF=['januari','februari','maart','april','mei','juni','juli','augustus','september','oktober','november','december'];
 var DNS=['zo','ma','di','wo','do','vr','za'];
 var DNF=['zondag','maandag','dinsdag','woensdag','donderdag','vrijdag','zaterdag'];
-var PAL=['#EB6608','#9C4929','#2F7DA8','#1F7A4A','#B98300','#7A4E9C','#C2185B','#5B7553'];
+var PAL=['#FF7A1A','#EF4B4B','#2D9CDB','#14B8A6','#F5B301','#8B5CF6','#EC4899','#84CC16'];
+var CMAP={'#eb6608':'#FF7A1A','#9c4929':'#EF4B4B','#2f7da8':'#2D9CDB','#1f7a4a':'#14B8A6','#b98300':'#F5B301','#7a4e9c':'#8B5CF6','#c2185b':'#EC4899','#5b7553':'#84CC16'};
 
 /* ---------- datum ---------- */
 function P(s){var a=String(s).split('-');return Date.UTC(+a[0],+a[1]-1,+a[2]);}
@@ -739,6 +740,7 @@ function migrate(o){
   if(!o||!o.tasks||!o.projects) return null;
   o.people=o.people||[];o.holidays=o.holidays||[];o.disciplines=o.disciplines||defDisc();o.chapters=o.chapters||[];
   o.people.forEach(function(p,i){ if(!p.color) p.color=PAL[(i+2)%PAL.length]; });
+  [o.disciplines,o.people,o.projects].forEach(function(arr){ (arr||[]).forEach(function(x){ var m=x&&x.color&&CMAP[String(x.color).toLowerCase()]; if(m) x.color=m; }); });
   o.tasks.forEach(function(t){
     if(!t.days){
       var d={}, done=t.done||[], all=+t.progress>=100;
