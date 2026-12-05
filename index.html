@@ -1629,6 +1629,9 @@ function viewUitv(){
   h+='<div class="unav"><button type="button" class="btn" data-uoff="-1">◀ Vorige</button><button type="button" class="btn'+(off?'':' on')+'" data-uoff="0">Vandaag</button><button type="button" class="btn" data-uoff="1">Volgende ▶</button></div>';
   h+='<p class="hint" style="margin:0 0 4px;text-align:center"><b>Week '+wkNr(D[0])+'</b> · '+d0.getUTCDate()+' '+MONF[d0.getUTCMonth()]+' t/m '+d1.getUTCDate()+' '+MONF[d1.getUTCMonth()]+'</p>';
   h+='<p class="hint" style="margin:0 0 10px;text-align:center;line-height:1.5">☐ Houd het vakje 2 seconden ingedrukt om af te vinken · Tik op de taak voor details · 📒 Opmerkingen van het adres</p>';
+  var late=[]; ts.forEach(function(t){ dlist(t).forEach(function(k){ if(k<tdS&&!isD(t.days[k])&&!offFor(t,k)) late.push([t,k]); }); });
+  late.sort(function(a,b){return a[1]<b[1]?-1:(a[1]>b[1]?1:0);});
+  if(late.length){ h+='<details class="uday late ulate" open><summary class="uday-h" style="cursor:pointer;list-style:none"><div><b class="uday-d">⚠ Nog niet afgevinkt</b></div><div class="uday-s">'+late.length+' regel'+(late.length===1?'':'s')+' uit het verleden ▾</div></summary><div class="ulist">'; late.slice(0,80).forEach(function(x){ h+=uItem(x[0],x[1],nrOf[x[0].id],true); }); if(late.length>80) h+='<p class="hint">En nog '+(late.length-80)+' oudere regels.</p>'; h+='</div></details>'; }
   D.forEach(function(ms){
     var ds=F(ms), list=ts.filter(function(t){return ds in t.days;}), hol=holOn(ds,'__none__');
     var done=list.filter(function(t){return isD(t.days[ds]);}).length, hrs=0; list.forEach(function(t){ hrs+=dHrs(t,ds); });
@@ -1640,9 +1643,6 @@ function viewUitv(){
     if(list.length) h+='<div class="ulist">'+list.map(function(t){ return uItem(t,ds,nrOf[t.id]); }).join('')+'</div>';
     h+='</section>';
   });
-  var late=[]; if(!off) ts.forEach(function(t){ dlist(t).forEach(function(k){ if(k<tdS&&!isD(t.days[k])&&!offFor(t,k)) late.push([t,k]); }); });
-  late.sort(function(a,b){return a[1]<b[1]?-1:1;});
-  if(late.length){ h+='<section class="uday late"><header class="uday-h"><div><b class="uday-d">Nog niet afgevinkt</b></div><div class="uday-s">'+late.length+' dagen</div></header><div class="ulist">'; late.slice(0,30).forEach(function(x){ h+=uItem(x[0],x[1],nrOf[x[0].id],true); }); h+='</div></section>'; }
   return h;
 }
 function adrNotes(pid,loc,dn){
