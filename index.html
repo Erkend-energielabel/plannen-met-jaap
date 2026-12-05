@@ -495,6 +495,12 @@ body[data-role="uitvoerder"] [data-clearp],body[data-role="uitvoerder"] .xlsin{d
 .lwgrip{position:absolute;right:-12px;top:0;bottom:0;width:24px;cursor:col-resize;z-index:9;touch-action:none;user-select:none;-webkit-user-select:none}
 .lwgrip::after{content:'';position:absolute;left:11px;top:20%;bottom:20%;width:3px;border-radius:3px;background:var(--line2)}
 .lwgrip:hover::after{background:#EB6608}
+.mact{width:100%;margin:0 0 6px}
+.mact>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border:1px solid var(--line2);border-radius:6px;background:var(--surface);font-weight:600;font-size:13px;cursor:pointer;max-width:340px}
+.mact>summary::-webkit-details-marker{display:none}
+.mact>summary::after{content:'▾';color:var(--muted);margin-left:10px}
+.mact[open]>summary::after{content:'▴'}
+.mact .mobbody{padding:6px 0}
 .mobmore{display:contents}
 .mobmore>summary{display:none}
 .mobmore .mobbody{display:contents}
@@ -1302,9 +1308,10 @@ function cw(){return Math.max(14,Math.round(34*V.zoom/100));}
 function lw(){var base=window.innerWidth<700?210:330; return Math.round(base*(V.lwPct||100)/100);}
 function cols(){var a=[],ms=V.start,end=V.start+V.weeks*7*DAY;for(;ms<end;ms+=DAY){if(!isWE(ms))a.push(ms);}return a;}
 function render(){
-  var wy=window.scrollY||0, wx=window.scrollX||0, md=document.querySelector('details.mobmore'), mdOpen=md?md.open:null;
+  var wy=window.scrollY||0, wx=window.scrollX||0, md=document.querySelector('details.mobmore'), mdOpen=md?md.open:null, ma=document.getElementById('moreAct'), maOpen=ma?ma.open:null;
   var ae=document.activeElement, aid=ae&&ae.id&&ae.tagName==='INPUT'?ae.id:null, ast=aid?ae.selectionStart:null;
   renderInner();
+  if(maOpen!==null){ var ma2=document.getElementById('moreAct'); if(ma2&&!(V.mode==='weather'||V.mode==='free')) ma2.open=maOpen; }
   if(mdOpen!==null){ var md2=document.querySelector('details.mobmore'); if(md2) md2.open=mdOpen; }
   var keepY=function(){ if(Math.abs((window.scrollY||0)-wy)>2||Math.abs((window.scrollX||0)-wx)>2) window.scrollTo(wx,wy); };
   if(wy||wx){ keepY(); requestAnimationFrame(keepY); setTimeout(keepY,60); setTimeout(keepY,250); }
@@ -1420,14 +1427,18 @@ function viewPlanning(){
   if(S.logo) h+='<img class="plogo" src="'+S.logo+'" alt="Logo">';
   h+='</div>';
   var ED=V.edit!==false;
-  h+='<div class="tools"><button class="btn'+(ED?' primary':'')+'" type="button" data-edtog="1" aria-expanded="'+ED+'">'+(ED?'▴ Bewerken inklappen':'✎ Bewerken')+'</button><button class="btn" type="button" data-exp="pdf">🖨 PDF</button><button class="btn" type="button" data-exp="xlsx">📊 Excel</button>';
+  h+='<div class="tools"><button class="btn'+(ED?' primary':'')+'" type="button" data-edtog="1" aria-expanded="'+ED+'">'+(ED?'▴ Bewerken inklappen':'✎ Bewerken')+'</button>';
   h+='<button class="btn'+(V.full?' primary':'')+'" type="button" data-full="1" title="Beeldvullend">'+(V.full?'✕ Klein':'⛶ Beeldvullend')+'</button></div>';
   if(ED){
-  h+='<div class="tools"><button class="btn" type="button" data-speak="1">🎤 Planning inspreken</button><label class="btn xlsin">📥 Importeer Excel<input type="file" id="xlsFile2" accept=".xlsx,.xlsm,.xls" style="display:none"></label><button class="btn danger" type="button" data-clearp="1">🗑 Planning leegmaken</button>';
-  h+='<div class="seg"><button type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Herstel">↶ Herstel</button><button type="button" data-undo10="1" '+(UNDO.length>1?'':'disabled')+' title="10 stappen terug">↶10</button><button type="button" data-redo="1" '+(REDO.length?'':'disabled')+' title="Opnieuw">↷ Opnieuw</button></div>';
-  h+='<div class="seg" role="group" aria-label="Werkwijze"><button type="button" data-mode="normal" aria-pressed="'+(V.mode==='normal')+'">👆 Normaal</button><button type="button" data-mode="move" aria-pressed="'+(V.mode==='move')+'">↔ Verplaatsen</button><button type="button" data-mode="postit" aria-pressed="'+(V.mode==='postit')+'">🏷 Tekst/sticker</button><button type="button" data-mode="weather" aria-pressed="'+(V.mode==='weather')+'">🌧 Onwerkbaar</button><button type="button" data-mode="free" aria-pressed="'+(V.mode==='free')+'">🏖 Vrije dag</button><button type="button" data-mode="draw" aria-pressed="'+(V.mode==='draw')+'">✏️ Tekenen</button><button type="button" data-mode="erase" aria-pressed="'+(V.mode==='erase')+'">🧽 Gum</button></div>';
+  h+='<div class="tools">';
+  h+='<div class="seg"><button type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Laatste wijziging ongedaan maken">↶ Ongedaan</button><button type="button" data-undo10="1" '+(UNDO.length>1?'':'disabled')+' title="10 stappen terug">↶10</button><button type="button" data-redo="1" '+(REDO.length?'':'disabled')+' title="Opnieuw doen">↷ Opnieuw</button></div>';
+  h+='<div class="seg" role="group" aria-label="Werkwijze"><button type="button" data-mode="normal" aria-pressed="'+(V.mode==='normal')+'">👆 Normaal</button><button type="button" data-mode="move" aria-pressed="'+(V.mode==='move')+'" title="Vakjes selecteren, verplaatsen, huisnummer invullen">↔ Selecteren & verplaatsen</button><button type="button" data-mode="postit" aria-pressed="'+(V.mode==='postit')+'" title="Tik op een vakje om de dag te openen: tekst, sticker, opmerking">🏷 Dag openen</button><button type="button" data-mode="draw" aria-pressed="'+(V.mode==='draw')+'">✏️ Tekenen</button><button type="button" data-mode="erase" aria-pressed="'+(V.mode==='erase')+'">🧽 Gum</button></div>';
   h+='<div class="spacer"></div>'+(n?'<select data-bmovech="1" aria-label="Verplaats aangevinkte regels naar hoofdstuk" style="min-height:40px;font-weight:600"><option value="-">↪ '+n+' regel(s) naar hoofdstuk…</option>'+S.chapters.filter(function(c){return c.projectId===p.id;}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'<option value="__new">➕ Nieuw hoofdstuk…</option><option value="">Geen hoofdstuk (bovenaan)</option></select>':'')+'<button class="btn" type="button" data-bedit="1" '+(n?'':'disabled')+'>✎ Bewerk</button><button class="btn" type="button" data-bcopy="1" '+(n?'':'disabled')+'>⧉ Kopie</button><button class="btn danger'+(V.armed==='bdel'?' armed':'')+'" type="button" data-bdel="1" '+(n?'':'disabled')+'>🗑 '+(V.armed==='bdel'?'Zeker? ('+n+')':'Verwijder')+'</button></div>';
   }
+  h+='<details class="mact" id="moreAct"'+((V.mode==='weather'||V.mode==='free')?' open':'')+'><summary>Meer acties</summary><div class="mobbody"><div class="tools">';
+  h+='<button class="btn" type="button" data-exp="pdf">🖨 PDF</button><button class="btn" type="button" data-exp="xlsx">📊 Excel</button>';
+  if(ED) h+='<button class="btn" type="button" data-speak="1">🎤 Planning inspreken</button><label class="btn xlsin">📥 Importeer Excel<input type="file" id="xlsFile2" accept=".xlsx,.xlsm,.xls" style="display:none"></label><div class="seg" role="group" aria-label="Dagen markeren"><button type="button" data-mode="weather" aria-pressed="'+(V.mode==='weather')+'" title="Dagen met onwerkbaar weer aanklikken">🌧 Onwerkbaar weer</button><button type="button" data-mode="free" aria-pressed="'+(V.mode==='free')+'" title="Vrije dagen aanklikken">🏖 Vrije dag</button></div><button class="btn danger" type="button" data-clearp="1">🗑 Planning leegmaken</button>';
+  h+='</div></div></details>';
   h+='<details class="mobmore"'+(window.innerWidth>=700?' open':'')+'><summary>Meer opties</summary><div class="mobbody">';
   h+='<div class="tools hideful">'+periodTools(!ED)+'</div><div class="tools">'+'<div class="seg" role="group" aria-label="Breedte activiteiten">'+'<button type="button" data-lw="100" title="Standaardbreedte">↺ Standaard</button></div>'+'<div class="seg" role="group" aria-label="Zoom">'+[200,150,120,100,90,50].map(function(z){return '<button type="button" data-zoom="'+z+'" aria-pressed="'+(V.zoom===z)+'">'+z+'%</button>';}).join('')+'</div></div>'+'</div></div></details>';
   if(ED&&V.mode==='move') h+='<div class="tools pastebar">'+(V.rsel.length?'<b>'+V.rsel.length+' stuk(ken) geselecteerd</b><div class="seg"><button type="button" data-rs="-5">◀ week</button><button type="button" data-rs="-1">◀ dag</button><button type="button" data-rs="1">dag ▶</button><button type="button" data-rs="5">week ▶</button></div><span style="display:inline-flex;gap:6px;align-items:center"><input type="text" id="rsTxt" placeholder="Tekst, bijv. 44" style="width:120px" aria-label="Tekst voor de geselecteerde balken" enterkeyhint="done"><button class="btn" type="button" data-rstxt="1">Zet in balken</button></span><button class="btn" type="button" data-addrfill="1">🏠 Adressen vullen…</button><button class="btn" type="button" data-bcopysel="1">📋 Kopiëren</button><button class="btn" type="button" data-tplsave="1">💾 Bewaar als sjabloon</button><button class="btn" type="button" data-rsall="1">Hele regel(s)</button><button class="btn" type="button" data-rsclear="1">✕ Wis selectie</button>':'<span style="color:var(--muted)">Tik op balken om ze te selecteren (oranje rand). Shift + klik selecteert alle balken van die regel. Sleep daarna, gebruik de pijlen, of kies Kopiëren.</span>')+'<button class="btn" type="button" data-tpls="1">📁 Sjablonen'+((S.templates||[]).length?' ('+S.templates.length+')':'')+'</button></div>';
@@ -1567,7 +1578,7 @@ function runIdx(t,ds){ var r=runs(t); for(var i=0;i<r.length;i++){ if(r[i].index
 function viewUitv(){
   var p=curProj(); if(!p) return '<div class="card"><div class="empty">Geen project.</div></div>';
   var D=uDays(), tdS=F(today()), ts=ptasks(p.id), nrOf={}; ts.forEach(function(t,i){nrOf[t.id]=i+1;});
-  var h='<div class="ptitle"><select id="pSel" class="ptsel" aria-label="Project">'+VP().map(function(q){return '<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc((q.nr?q.nr+' · ':'')+q.name)+'</option>';}).join('')+'</select><button class="btn" type="button" data-exp="xlsx">📊 Excel</button><button class="btn" type="button" data-undo="1" '+(UNDO.length?'':'disabled')+'>↶ Herstel</button></div>';
+  var h='<div class="ptitle"><select id="pSel" class="ptsel" aria-label="Project">'+VP().map(function(q){return '<option value="'+q.id+'"'+(q.id===p.id?' selected':'')+'>'+esc((q.nr?q.nr+' · ':'')+q.name)+'</option>';}).join('')+'</select><button class="btn" type="button" data-exp="xlsx">📊 Excel</button><button class="btn" type="button" data-undo="1" '+(UNDO.length?'':'disabled')+'>↶ Ongedaan</button></div>';
   var off=V.uOff||0, d0=new Date(D[0]), d1=new Date(D[D.length-1]);
   h+='<div class="unav"><button type="button" class="btn" data-uoff="-1">◀ Vorige week</button><button type="button" class="btn'+(off?'':' on')+'" data-uoff="0">Nu</button><button type="button" class="btn" data-uoff="1">Volgende week ▶</button></div>';
   if(off) h+='<p class="hint" style="margin:0 0 8px;text-align:center">'+d0.getUTCDate()+' '+MONF[d0.getUTCMonth()]+' t/m '+d1.getUTCDate()+' '+MONF[d1.getUTCMonth()]+'</p>';
@@ -2015,7 +2026,7 @@ function openClear(){
   var n=S.tasks.filter(function(t){return t.projectId===p.id;}).length;
   var h='<div class="ov" id="ov"><form class="dlg" id="frm" style="max-width:460px"><h2>Planning leegmaken</h2><div class="in">';
   h+='<p style="margin:0 0 10px;font-weight:700;color:#B42318">Let op: dit verwijdert alle '+n+' activiteit'+(n===1?'':'en')+' van <b>'+esc((p.nr?p.nr+' · ':'')+p.name)+'</b>.</p>';
-  h+='<p style="margin:0 0 10px">De hoofdstukken blijven staan. Je kunt dit terugdraaien met ↶ Herstel, maar alleen zolang je op deze pagina blijft.</p>';
+  h+='<p style="margin:0 0 10px">De hoofdstukken blijven staan. Je kunt dit terugdraaien met ↶ Ongedaan, maar alleen zolang je op deze pagina blijft.</p>';
   h+='<label>Typ de naam van het project om te bevestigen<input type="text" id="c_name" autocomplete="off" placeholder="'+esc(p.name)+'"></label>';
   h+='</div><div class="acts"><span class="spacer"></span><button class="btn" type="button" id="c_cancel">Annuleer</button><button class="btn danger" type="submit" id="c_ok" disabled>Ja, maak de planning leeg</button></div></form></div>';
   document.getElementById('modal').innerHTML=h;
@@ -2240,7 +2251,7 @@ function tplSave(){
 function tplList(){
   var L=S.templates||[];
   var h='<div class="ov" id="ov"><div class="dlg" style="max-width:480px"><h2>Sjablonen</h2><div class="in">';
-  if(!L.length) h+='<p class="hint">Nog geen sjablonen. Selecteer balken in ↔ Verplaatsen en tik op 💾 Bewaar als sjabloon.</p>';
+  if(!L.length) h+='<p class="hint">Nog geen sjablonen. Selecteer balken in ↔ Selecteren & verplaatsen en tik op 💾 Bewaar als sjabloon.</p>';
   L.forEach(function(tp){ var rows={}; tp.items.forEach(function(x){ rows[x.name]=1; });
     h+='<div class="acc" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:160px"><b>'+esc(tp.name)+'</b><div class="hint" style="margin:2px 0 0">'+tp.n+' dag(en) · '+esc(Object.keys(rows).join(', '))+'</div></div>'
       +'<button class="btn save" type="button" data-tpluse="'+tp.id+'">Plakken</button><button class="btn" type="button" data-tpldel="'+tp.id+'" aria-label="Verwijder sjabloon '+esc(tp.name)+'">🗑</button></div>'; });
