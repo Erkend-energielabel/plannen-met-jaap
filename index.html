@@ -479,6 +479,9 @@ body[data-role="projectleider"] [data-a="clear"],body[data-role="projectleider"]
 .uitem.done .udisc{opacity:.6}
 .udone{display:inline-block;align-self:flex-start;padding:3px 10px;border-radius:4px;background:#1F7A4A;color:#fff;font:800 13px/1.2 var(--body,inherit);letter-spacing:.08em;margin-top:2px}
 .utick{flex:none;width:44px;border:0;border-right:1px solid var(--line);background:none;font:700 26px/1 var(--body);color:#fff}
+.utick{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;position:relative;overflow:hidden}
+.utick.hold::after{content:"";position:absolute;left:0;right:0;bottom:0;height:0;background:color-mix(in srgb,var(--c) 45%,transparent);animation:uhold 2s linear forwards}
+@keyframes uhold{to{height:100%}}
 .utick::before{content:"";display:block;width:22px;height:22px;margin:auto;border:2px solid var(--c);border-radius:6px}
 .utick[aria-pressed="true"]{background:none;color:#111;font-size:26px}.utick[aria-pressed="true"]::before{display:none}
 .ubody{flex:1;min-width:0;border:0;background:none;text-align:left;padding:5px 9px;display:flex;flex-direction:column;gap:1px}
@@ -1614,7 +1617,7 @@ function viewUitv(){
   var off=V.uOff||0, d0=new Date(D[0]), d1=new Date(D[D.length-1]);
   h+='<div class="unav"><button type="button" class="btn" data-uoff="-1">◀ Vorige</button><button type="button" class="btn'+(off?'':' on')+'" data-uoff="0">Vandaag</button><button type="button" class="btn" data-uoff="1">Volgende ▶</button></div>';
   h+='<p class="hint" style="margin:0 0 4px;text-align:center"><b>Week '+wkNr(D[0])+'</b> · '+d0.getUTCDate()+' '+MONF[d0.getUTCMonth()]+' t/m '+d1.getUTCDate()+' '+MONF[d1.getUTCMonth()]+'</p>';
-  h+='<p class="hint" style="margin:0 0 10px;text-align:center;line-height:1.5">☐ Tik het vakje om af te vinken · Tik op de taak voor details · 📒 Opmerkingen van het adres</p>';
+  h+='<p class="hint" style="margin:0 0 10px;text-align:center;line-height:1.5">☐ Houd het vakje 2 seconden ingedrukt om af te vinken · Tik op de taak voor details · 📒 Opmerkingen van het adres</p>';
   D.forEach(function(ms){
     var ds=F(ms), list=ts.filter(function(t){return ds in t.days;}), hol=holOn(ds,'__none__');
     var done=list.filter(function(t){return isD(t.days[ds]);}).length, hrs=0; list.forEach(function(t){ hrs+=dHrs(t,ds); });
@@ -2483,6 +2486,20 @@ app.addEventListener('pointercancel',function(){
   if(g.k!=='tap'&&g.k!=='tick') render();
 });
 
+/* ---------- Uitvoering: afvinken = 2 seconden ingedrukt houden ---------- */
+var UH={t:null,el:null,x:0,y:0,fired:0};
+function uhStop(){ if(UH.t){ clearTimeout(UH.t); UH.t=null; } if(UH.el){ UH.el.classList.remove('hold'); UH.el=null; } }
+document.addEventListener('pointerdown',function(e){
+  var el=e.target.closest&&e.target.closest('[data-utick]'); if(!el||(e.button&&e.button>0)) return;
+  var q=el.getAttribute('data-utick').split('|'), tk=T(q[0]); if(!tk||!canProj(tk.projectId)||!canTick(tk)) return;
+  uhStop(); UH.el=el; UH.x=e.clientX; UH.y=e.clientY; el.classList.add('hold');
+  UH.t=setTimeout(function(){ UH.t=null; if(UH.el){ UH.el.classList.remove('hold'); UH.el=null; } UH.fired=Date.now(); if(navigator.vibrate) navigator.vibrate(40);
+    mut(function(){ var t2=T(q[0]); if(t2&&(q[1] in t2.days)) setD(t2,q[1],!isD(t2.days[q[1]])); },'afgevinkt'); },2000);
+});
+document.addEventListener('pointermove',function(e){ if(UH.t&&(Math.abs(e.clientX-UH.x)>10||Math.abs(e.clientY-UH.y)>10)) uhStop(); },true);
+document.addEventListener('pointerup',uhStop,true);
+document.addEventListener('pointercancel',uhStop,true);
+document.addEventListener('contextmenu',function(e){ if(e.target.closest&&e.target.closest('[data-utick]')) e.preventDefault(); });
 /* ---------- klikken ---------- */
 document.addEventListener('click',function(e){
   var t=e.target, el, a;
@@ -2495,7 +2512,7 @@ document.addEventListener('click',function(e){
   if(t.closest('[data-clearp]')){ if(isUitv()) return; openClear(); return; }
   if((el=t.closest('[data-uoff]'))){ var uv=+el.getAttribute('data-uoff'); V.uOff=uv?(V.uOff||0)+uv:0; render(); return; }
   if((el=t.closest('[data-uday]'))){ V.uDay=+el.getAttribute('data-uday'); render(); return; }
-  if((el=t.closest('[data-utick]'))){ var q=el.getAttribute('data-utick').split('|'), tk=T(q[0]); if(tk&&canProj(tk.projectId)){ if(!canTick(tk)){ toast('Je kunt alleen werk van je eigen vakgebied afvinken.'); return; } mut(function(){ if(q[1] in tk.days) setD(tk,q[1],!isD(tk.days[q[1]])); },'afgevinkt'); } return; }
+  if((el=t.closest('[data-utick]'))){ if(Date.now()-(UH.fired||0)<800) return; var q0=el.getAttribute('data-utick').split('|'), tk0=T(q0[0]); if(tk0&&!canTick(tk0)){ toast('Je kunt alleen werk van je eigen vakgebied afvinken.'); return; } toast('Houd het vakje 2 seconden ingedrukt om af te vinken.'); return; }
   if((el=t.closest('[data-upost]'))){ var q2=el.getAttribute('data-upost').split('|'), tk2=T(q2[0]); if(tk2) openPostit(tk2.id,q2[1],runIdx(tk2,q2[1])); return; }
   if((el=t.closest('[data-resetmail]'))){ if(!isAdmin()||!window.csWachtwoordMail) return; var rm=el.getAttribute('data-resetmail'), smx=document.getElementById('shareMsg'); el.disabled=true;
     Promise.resolve(window.csWachtwoordMail(rm)).then(function(r){ el.disabled=false; if(smx) smx.textContent=r&&r.ok?'Herstelmail verstuurd naar '+rm+'. Hij kiest daarmee zelf een nieuw wachtwoord.':((r&&r.fout)||'Versturen mislukt.'); }); return; }
