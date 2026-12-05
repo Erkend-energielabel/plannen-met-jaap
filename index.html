@@ -427,6 +427,11 @@ body[data-role="projectleider"] [data-a="clear"],body[data-role="projectleider"]
 .uchg.aangepast{background:#EB6608}
 .urow{display:flex;align-items:center;flex-wrap:wrap;margin:0 0 2px}
 .uhn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;max-width:40%;padding:2px 8px;margin:4px 6px 4px 0;border-radius:6px;background:#fff;border:2px solid var(--c);color:#111;font:800 24px/1.05 var(--display,inherit);text-align:center;word-break:break-word}
+.uhn.multi{gap:3px;max-width:48%;align-items:stretch;padding:4px 6px}
+.uhn.multi small{text-align:center}
+.uhp{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;min-height:34px;padding:2px 8px;border:1.5px solid var(--c);border-radius:6px;background:#fff;color:#111;font:800 19px/1.05 var(--display,inherit);cursor:pointer}
+.uhp i{font:700 11px/1 var(--body,inherit);font-style:normal;color:var(--muted)}
+.uhp .rnew{position:absolute;top:-4px;right:-4px}
 .uhn small{font:700 10px/1 var(--body,inherit);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 @media (max-width:500px){.uhn{font-size:20px;min-width:54px}}
 .uitem .ubody{padding-right:46px}
@@ -790,10 +795,13 @@ function daysMap(){ var m={}; S.tasks.forEach(function(t){ var d={}; for(var k i
 function chgSig(v){ if(!v||typeof v!=='object') return ''; return [v.h==null?'':v.h,v.l||'',v.p||'',v.s||'',v.o||''].join('|'); }
 /* ---------- adresdossier ---------- */
 function akey(l){ return String(l||'').trim().toLowerCase().replace(/\s+/g,' '); }
-function adrList(pid,l){ var k=akey(l); if(!k) return []; return ((S.adr||{})[pid+'|'+k])||[]; }
+function locParts(l){ var a=String(l==null?'':l).split(/\s*[,;&+\/]\s*/).map(function(x){return x.trim();}).filter(Boolean); return a.length?a:[]; }
+function adrList1(pid,l){ var k=akey(l); if(!k) return []; return ((S.adr||{})[pid+'|'+k])||[]; }
+function adrList(pid,l){ var P2=locParts(l); if(P2.length<2) return adrList1(pid,P2[0]||l); var out=[]; P2.forEach(function(x){ adrList1(pid,x).forEach(function(e){ var c={}; for(var k in e) c[k]=e[k]; c._a=x; out.push(c); }); }); out.sort(function(a,b){ return (a.at||0)-(b.at||0); }); return out; }
 function adrSeen(){ try{ return JSON.parse(localStorage.getItem('bouwplanner.adrseen')||'{}'); }catch(e){ return {}; } }
 function adrMarkSeen(pid,l){ var m=adrSeen(); m[pid+'|'+akey(l)]=Date.now(); try{ localStorage.setItem('bouwplanner.adrseen',JSON.stringify(m)); }catch(e){} }
-function adrNew(pid,l){ if(!akey(l)) return 0; var sn=adrSeen()[pid+'|'+akey(l)]; var lo=sn||(Date.now()-7*864e5); return adrList(pid,l).filter(function(e){ return e.at>lo && e.by!==ME.id; }).length; }
+function adrNew1(pid,l){ if(!akey(l)) return 0; var sn=adrSeen()[pid+'|'+akey(l)]; var lo=sn||(Date.now()-7*864e5); return adrList1(pid,l).filter(function(e){ return e.at>lo && e.by!==ME.id; }).length; }
+function adrNew(pid,l){ var n=0; (locParts(l).length?locParts(l):[l]).forEach(function(x){ n+=adrNew1(pid,x); }); return n; }
 function adrOpen(pid,l,discName){ return adrList(pid,l).filter(function(e){ return e.k==='opm'&&!e.done&&(!e.vg||!discName||e.vg.toLowerCase()===String(discName).toLowerCase()); }); }
 function canTickVg(vg){ var r=role(); if(r==='beheerder'||r==='projectleider') return true; var m=myMember(); if(!m||!m.dnames||!m.dnames.length) return false; return !vg||m.dnames.indexOf(String(vg).trim().toLowerCase())>=0; }
 function adrPush(pid,l,e){ if(!S.adr) S.adr={}; var k=pid+'|'+akey(l); if(!S.adr[k]) S.adr[k]=[]; e.id=e.id||uid(); e.by=ME.id||''; e.at=Date.now(); S.adr[k].push(e); return e; }
@@ -1601,17 +1609,19 @@ function viewUitv(){
 }
 function adrNotes(pid,loc,dn){
   var L=adrList(pid,loc).filter(function(e){ return e.k==='opm'&&!e.re&&(!e.vg||!dn||String(e.vg).toLowerCase()===String(dn).toLowerCase()); }).slice(-2);
-  return L.map(function(e){ var tx=String(e.t||''); if(tx.length>90) tx=tx.slice(0,88)+'…'; return '<span class="unote'+(e.done?' ok':'')+'">'+esc(tx)+'</span>'; }).join('');
+  return L.map(function(e){ var tx=String(e.t||''); if(tx.length>90) tx=tx.slice(0,88)+'…'; return '<span class="unote'+(e.done?' ok':'')+'">'+(e._a?'<b>'+esc(e._a)+':</b> ':'')+esc(tx)+'</span>'; }).join('');
 }
 function uItem(t,ds,nr,showDate){
   var v=t.days[ds], o=(v&&typeof v==='object')?v:{}, done=isD(v), loc=dLoc(t,ds), col=colorOf(t), d=disc(t.disc);
   var ok=canTick(t);
   var h='<div class="uitem'+(done?' done':'')+(ok?'':' nolock')+(d?'':' nod')+'" style="--c:'+esc(d?col:'#1A1A1A')+'">';
   h+='<button type="button" class="utick" data-utick="'+t.id+'|'+ds+'" aria-pressed="'+done+'" aria-label="'+(done?'Afvinken ongedaan maken':'Afvinken')+'">'+(done?'✓':'')+'</button>';
-  h+='<button type="button" class="ubody" data-upost="'+t.id+'|'+ds+'">'+'<span class="urow">'+(d?'<span class="udisc">'+esc(d.name)+'</span>':'<span class="udisc">Geen vakgebied</span>')+(function(){ var c=chgOf(t,ds); return c?'<span class="uchg '+c.k+'">'+(c.k==='nieuw'?'NIEUW':'AANGEPAST')+'</span>':''; })()+'</span><span class="unm">'+nr+'. '+esc(t.name)+'</span><span class="umeta">'+(showDate?esc(shortD(ds))+' · ':'')+(done&&o.dt?'<b style="color:#111">✓ '+hhmm(o.dt)+(new Date(o.dt).toDateString()!==new Date().toDateString()?' ('+new Date(o.dt).getDate()+'-'+(new Date(o.dt).getMonth()+1)+')':'')+(o.du?' · '+esc(whoName(o.du)):'')+'</b> · ':'')+dHrs(t,ds)+' uur'+(dPart(t,ds)?' · '+(dPart(t,ds)==='o'?'ochtend':'middag'):'')+'</span>'+(o.o?'<span class="unote">'+esc(o.o)+'</span>':'')+(loc?adrNotes(t.projectId,loc,d&&d.name):'')+(done?'<span class="udone">✓ GEREED</span>':'')+'</button>'+(loc?(function(){ var dn=d?d.name:'', op=adrOpen(t.projectId,loc,dn), na=adrList(t.projectId,loc).length;
+  h+='<button type="button" class="ubody" data-upost="'+t.id+'|'+ds+'">'+'<span class="urow">'+(d?'<span class="udisc">'+esc(d.name)+'</span>':'<span class="udisc">Geen vakgebied</span>')+(function(){ var c=chgOf(t,ds); return c?'<span class="uchg '+c.k+'">'+(c.k==='nieuw'?'NIEUW':'AANGEPAST')+'</span>':''; })()+'</span><span class="unm">'+nr+'. '+esc(t.name)+'</span><span class="umeta">'+(showDate?esc(shortD(ds))+' · ':'')+(done&&o.dt?'<b style="color:#111">✓ '+hhmm(o.dt)+(new Date(o.dt).toDateString()!==new Date().toDateString()?' ('+new Date(o.dt).getDate()+'-'+(new Date(o.dt).getMonth()+1)+')':'')+(o.du?' · '+esc(whoName(o.du)):'')+'</b> · ':'')+dHrs(t,ds)+' uur'+(dPart(t,ds)?' · '+(dPart(t,ds)==='o'?'ochtend':'middag'):'')+'</span>'+(o.o?'<span class="unote">'+esc(o.o)+'</span>':'')+(loc?adrNotes(t.projectId,loc,d&&d.name):'')+(done?'<span class="udone">✓ GEREED</span>':'')+'</button>'+(loc&&locParts(loc).length<2?(function(){ var dn=d?d.name:'', op=adrOpen(t.projectId,loc,dn), na=adrList(t.projectId,loc).length;
     return '<div class="ucm" style="padding:0">'
       +'<button type="button" class="ulogi" data-uadr="'+esc(t.projectId)+'|'+esc(loc)+'|'+esc(dn)+'|'+esc(t.name)+'" aria-label="Logboek adres '+esc(loc)+'" title="Logboek adres '+esc(loc)+'">📒'+(na?'<small>'+na+'</small>':'')+(adrNew(t.projectId,loc)?'<span class="rnew"></span>':'')+'</button></div>'; })():'');
-  if(loc) h+='<span class="uhn" title="Huisnummer / adres"><small>Adres</small>'+esc(loc)+'</span>';
+  var lp=locParts(loc);
+  if(lp.length>1){ var dn2=d?d.name:''; h+='<span class="uhn multi" title="Meerdere adressen"><small>Adressen</small>'+lp.map(function(x){ var n1=adrList1(t.projectId,x).length, nw=adrNew1(t.projectId,x); return '<button type="button" class="uhp" data-uadr="'+esc(t.projectId)+'|'+esc(x)+'|'+esc(dn2)+'|'+esc(t.name)+'" aria-label="Logboek adres '+esc(x)+'">'+esc(x)+(n1?'<i>📒'+n1+'</i>':'')+(nw?'<span class="rnew"></span>':'')+'</button>'; }).join('')+'</span>'; }
+  else if(loc) h+='<span class="uhn" title="Huisnummer / adres"><small>Adres</small>'+esc(loc)+'</span>';
   if(o.s) h+='<span class="ustk '+esc(o.s)+'" title="'+(o.s==='rood'?'Rood: dringend':'Geel: let op')+'">!</span>';
   return h+'</div>';
 }
@@ -1984,7 +1994,8 @@ function openPostit(tid,ds,r){
   var curS=(v&&typeof v==='object'&&v.s)||'';
   h+='<div class="w"><span style="font-size:12px;color:var(--muted)">Sticker (alleen deze dag)</span><div class="seg">'+[['','Geen'],['geel','! Geel'],['rood','! Rood']].map(function(x){return '<button type="button" data-st="'+x[0]+'" aria-pressed="'+(curS===x[0])+'">'+x[1]+'</button>';}).join('')+'</div><input type="hidden" id="p_s" value="'+curS+'"></div>';
   h+='<input type="hidden" id="p_o" value="'+esc((v&&typeof v==="object"&&v.o)||'')+'">';
-  if(dLoc(t,ds)){ var oa=adrOpen(t.projectId,dLoc(t,ds)).length, na=adrList(t.projectId,dLoc(t,ds)).length; h+='<div class="w"><button type="button" class="btn" id="p_adr" style="width:100%">📒 Logboek adres '+esc(dLoc(t,ds))+' ('+na+(oa?', '+oa+' open':'')+') · opmerking of foto toevoegen'+(adrNew(t.projectId,dLoc(t,ds))?'<span class="rdot" title="Nieuw bericht"></span>':'')+'</button></div>'; }
+  if(dLoc(t,ds)&&locParts(dLoc(t,ds)).length>1){ h+='<div class="w" style="display:flex;gap:6px;flex-wrap:wrap">'+locParts(dLoc(t,ds)).map(function(x,xi){ var oa1=adrOpen(t.projectId,x).length, na1=adrList1(t.projectId,x).length; return '<button type="button" class="btn p_adrx" data-px="'+esc(x)+'" style="flex:1;min-width:46%">📒 Adres '+esc(x)+' ('+na1+(oa1?', '+oa1+' open':'')+')'+(adrNew1(t.projectId,x)?'<span class="rdot" title="Nieuw bericht"></span>':'')+'</button>'; }).join('')+'</div>'; }
+  else if(dLoc(t,ds)){ var oa=adrOpen(t.projectId,dLoc(t,ds)).length, na=adrList(t.projectId,dLoc(t,ds)).length; h+='<div class="w"><button type="button" class="btn" id="p_adr" style="width:100%">📒 Logboek adres '+esc(dLoc(t,ds))+' ('+na+(oa?', '+oa+' open':'')+') · opmerking of foto toevoegen'+(adrNew(t.projectId,dLoc(t,ds))?'<span class="rdot" title="Nieuw bericht"></span>':'')+'</button></div>'; }
   if(dLoc(t,ds)) h+='<div class="w" id="p_nts" style="grid-column:1/-1"></div>'; else h+='<p class="hint w" style="margin:0;grid-column:1/-1">Vul bij "Tekst in de balk" een huisnummer in en sla op om opmerkingen bij dat adres te maken en te lezen.</p>';
   h+='<label class="chk w"><input type="checkbox" id="p_d"'+(isD(v)?' checked':'')+(canTick(t)?'':' disabled')+'> Afgevinkt (gereed)'+((v&&typeof v==='object'&&v.d&&v.dt)?' <span class="hint" style="margin:0">om '+hhmm(v.dt)+(v.du?' door '+esc(whoName(v.du)):'')+'</span>':'')+(canTick(t)?'':' <span class="hint" style="margin:0">(niet jouw vakgebied)</span>')+'</label>';
   h+='<label class="w">Toepassen op<select id="p_scope"><option value="day">Alleen deze dag</option><option value="run">Dit hele stuk ('+(grp(t,ds).length)+' dagen)</option><option value="all">Hele taak ('+tCount(t)+' dagen)</option></select></label>';
@@ -1992,15 +2003,17 @@ function openPostit(tid,ds,r){
   document.getElementById('modal').innerHTML=h;
   setTimeout(function(){ var pl=document.getElementById('p_l'); if(pl&&window.innerWidth>=700){ pl.focus(); pl.select(); } },30);
   var $=function(x){return document.getElementById(x);};
-  var drawNts=function(){ var box=$('p_nts'), lc=dLoc(t,ds); if(!box||!lc) return;
+  document.querySelectorAll('#frm .p_adrx').forEach(function(b){ b.addEventListener('click',function(){ var dd=disc(t.disc); openAdr(t.projectId,b.getAttribute('data-px'),{vg:dd&&dd.name,taak:t.name+' '+shortD(ds)}); }); });
+  var drawNts=function(){ var box=$('p_nts'), lc=dLoc(t,ds); if(!box||!lc) return; var lcp=locParts(lc), selP=(box.querySelector('#p_np')||{}).value||lcp[0]||lc;
     var dn=(disc(t.disc)||{}).name, L=adrList(t.projectId,lc).filter(function(e){ return !e.re&&(e.k==='opm'||e.k==='foto')&&(!e.vg||!dn||String(e.vg).toLowerCase()===String(dn).toLowerCase()); }), last=L.slice(-3).reverse();
     var hh='<div style="font-size:12px;color:var(--muted);margin-bottom:4px">Opmerkingen adres '+esc(lc)+(L.length>3?' (laatste 3 van '+L.length+')':'')+'</div>';
     if(!last.length) hh+='<p class="hint" style="margin:0 0 6px">Nog geen opmerkingen.</p>';
-    last.forEach(function(e){ hh+='<div class="unote'+(e.done?' ok':'')+'" style="display:block;white-space:normal;margin:0 0 4px">'+(e.k==='foto'?'📷 ':'')+esc(e.t||'(foto)')+'<span class="hint" style="margin:0;display:block">'+esc(whoName(e.by))+' · '+esc(fmtDT(e.at))+(e.done?' · ✓ afgehandeld':'')+'</span></div>'; });
+    last.forEach(function(e){ hh+='<div class="unote'+(e.done?' ok':'')+'" style="display:block;white-space:normal;margin:0 0 4px">'+(e._a?'<b>'+esc(e._a)+':</b> ':'')+(e.k==='foto'?'📷 ':'')+esc(e.t||'(foto)')+'<span class="hint" style="margin:0;display:block">'+esc(whoName(e.by))+' · '+esc(fmtDT(e.at))+(e.done?' · ✓ afgehandeld':'')+'</span></div>'; });
+    if(lcp.length>1) hh+='<select id="p_np" style="width:100%;margin-bottom:4px" aria-label="Voor welk adres">'+lcp.map(function(x){ return '<option'+(x===selP?' selected':'')+' value="'+esc(x)+'">Opmerking voor adres '+esc(x)+'</option>'; }).join('')+'</select>';
     hh+='<textarea id="p_nt" rows="2" placeholder="Nieuwe opmerking…" style="width:100%"></textarea><div style="display:flex;gap:6px;margin-top:4px"><button type="button" class="btn mic micb" data-mic="p_nt">🎤 Inspreken</button><button type="button" class="btn save" id="p_nsave">✔ Opmerking plaatsen</button></div>';
     box.innerHTML=hh;
     $('p_nsave').addEventListener('click',function(){ var tx=$('p_nt').value.trim(); if(!tx){ toast('Schrijf eerst een opmerking.'); return; }
-      mut(function(){ adrPush(t.projectId,lc,{k:'opm',t:tx,done:false,ctx:t.name+' '+shortD(ds)}); },'bericht bij adres'); toast('Opmerking opgeslagen'); drawNts(); });
+      var tgt=($('p_np')||{}).value||lcp[0]||lc; mut(function(){ adrPush(t.projectId,tgt,{k:'opm',t:tx,done:false,ctx:t.name+' '+shortD(ds)}); },'bericht bij adres'); toast('Opmerking opgeslagen'); drawNts(); });
   };
   drawNts();
   $('p_cancel').addEventListener('click',closeModal);
@@ -2381,7 +2394,7 @@ app.addEventListener('pointerup',function(e){
   if(g.k==='row'){ hideDrop(); g.el.style.opacity=''; g.el.style.transform=''; g.el.style.zIndex=''; if(g.moved) mut(function(){moveRow(g.id,e.clientY);}); return; }
   if(g.k==='dtap'){ clearTimeout(g.timer); openEdit(g.tid); return; }
   if(g.k==='erase'||g.k==='draw'){ if(!g.changed) UNDO.pop(); else { normAll(); S.demo=false; try{ trackChg(g.pre); }catch(x){} logAct(g.k==='draw'?'vakje gekleurd':'vakje gewist'); save(); } render(); return; }
-  if(g.k==='tick'){ clearTimeout(g.timer); if(g.moved) return; if(g.adr){ var ta=T(g.tid), la=ta&&dLoc(ta,g.ds); if(la){ var da=disc(ta.disc); openAdr(ta.projectId,la,{vg:da&&da.name,taak:ta.name+' '+shortD(g.ds)}); } return; } if(V.mode==='postit'){ openPostit(g.tid,g.ds,g.r); return; } if(V.mode==='normal'){ var tq=T(g.tid); if(tq&&!canTick(tq)){ toast('Je kunt alleen werk van je eigen vakgebied afvinken.'); return; } mut(function(){ var t=T(g.tid); if(t&&(g.ds in t.days)) setD(t,g.ds,!isD(t.days[g.ds])); },'afgevinkt'); } return; }
+  if(g.k==='tick'){ clearTimeout(g.timer); if(g.moved) return; if(g.adr){ var ta=T(g.tid), la=ta&&dLoc(ta,g.ds); if(la&&locParts(la).length>1){ openPostit(g.tid,g.ds,g.r); return; } if(la){ var da=disc(ta.disc); openAdr(ta.projectId,la,{vg:da&&da.name,taak:ta.name+' '+shortD(g.ds)}); } return; } if(V.mode==='postit'){ openPostit(g.tid,g.ds,g.r); return; } if(V.mode==='normal'){ var tq=T(g.tid); if(tq&&!canTick(tq)){ toast('Je kunt alleen werk van je eigen vakgebied afvinken.'); return; } mut(function(){ var t=T(g.tid); if(t&&(g.ds in t.days)) setD(t,g.ds,!isD(t.days[g.ds])); },'afgevinkt'); } return; }
   if(g.k==='bpaste'){ if(!g.moved){ var ci2=colAt(g.geo,e.clientX); askPaste(g.tid,g.geo.C[ci2]); } return; }
   if(g.k==='tap'){ clearTimeout(g.timer); if(!g.moved&&V.tclip){ var ci=colAt(g.geo,e.clientX); mut(function(){pasteRows(g.tid,g.geo.C[ci]);}); } return; }
   if(g.k==='move'){
