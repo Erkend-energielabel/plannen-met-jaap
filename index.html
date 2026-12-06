@@ -1958,6 +1958,10 @@ function openEdit(id,chapPreset){
   h+='<label>Einde<input type="text" id="e_end" value="" readonly tabindex="-1" style="background:var(--soft)"></label>';
   h+='<label class="chk w2"><input type="checkbox" id="e_thru"'+(o.thruHol?' checked':'')+'> Doorlopen tijdens vrije dagen</label><label class="chk"><input type="checkbox" id="e_onw"'+(o.thruOnw?' checked':'')+'> Uren tellen bij onwerkbaar weer</label>';
   h+='<label>Uren per dag<input type="number" id="e_pd" min="0" max="16" step="0.5" value="'+(+o.perDay||0)+'"></label>';
+  var hcnt={}, hord=[]; Object.keys(o.days||{}).sort().forEach(function(k){ var l=dLoc(o,k); if(!(l in hcnt)){ hcnt[l]=0; hord.push(l); } hcnt[l]++; });
+  var hset=hord.filter(function(x){return x;}), hmix=hord.length>1, hval=(!hmix&&hord.length===1)?hord[0]:'';
+  h+='<label class="w2">Huisnummer(s)<input type="text" id="e_hn" value="'+esc(hval)+'" placeholder="'+(hmix?'Per stuk verschillend (zie hieronder)':'bijv. 44 + 46')+'" data-hn0="'+esc(hval)+'"></label>';
+  if(hmix) h+='<p class="hint" style="margin:0;grid-column:1/-1">Nu per dag: '+hord.map(function(x){ return '<b>'+(x?esc(x):'zonder')+'</b> ('+hcnt[x]+' '+(hcnt[x]===1?'dag':'dagen')+')'; }).join(' · ')+'. Vul hierboven iets in om alle dagen van deze taak hetzelfde huisnummer te geven; laat leeg om ze te laten staan.</p>';
   var parts={}; for(var pk in (o.days||{})){ parts[dPart(o,pk)]=1; } var pkeys=Object.keys(parts), pcur=pkeys.length===1?pkeys[0]:(pkeys.length?'-':'');
   h+='<label>Mijlpaal ◆<input type="date" id="e_ms" value="'+esc(o.ms||'')+'"></label><label>Deel van de dag<select id="e_part">'+(pcur==='-'?'<option value="-" selected>Per dag verschillend</option>':'')+'<option value=""'+(pcur===''?' selected':'')+'>Hele dagen</option><option value="o"'+(pcur==='o'?' selected':'')+'>Ochtend</option><option value="m"'+(pcur==='m'?' selected':'')+'>Middag</option></select></label>';
   h+='<label class="w">Notitie<textarea id="e_note">'+esc(o.note||'')+'</textarea><button type="button" class="btn mic micb" data-mic="e_note">🎤 Inspreken</button></label></div>';
@@ -1994,6 +1998,8 @@ function openEdit(id,chapPreset){
       x.thruHol=$('e_thru').checked; x.thruOnw=$('e_onw').checked; x.perDay=+$('e_pd').value||0; x.ms=$('e_ms').value||''; x.note=$('e_note').value;
       if(d<1){ x.days={}; }
       else if(!t||b!==beginDef||d!==durDef){ var nd={}; genPlan(x,P(b),d).forEach(function(ds){nd[ds]=(ds in x.days)?x.days[ds]:0;}); x.days=nd; }
+      var hv=$('e_hn').value.trim(), hd=hmix?hv!=='':hv!==$('e_hn').getAttribute('data-hn0');
+      if(hd){ for(var hk in x.days){ var hc=x.days[hk], ho=(hc&&typeof hc==='object')?hc:{d:isD(hc)?1:0}; if(hv) ho.l=hv; else delete ho.l; x.days[hk]=(ho.h==null&&!ho.l&&!ho.o&&!ho.s&&!ho.p&&!ho.dt)?ho.d:ho; } }
       var pv=$('e_part').value; if(pv!=='-'){ for(var dk in x.days){ var cv=x.days[dk], ob=(cv&&typeof cv==='object')?cv:{d:isD(cv)?1:0}; ob.p=pv; if(ob.h==null&&!ob.l&&!ob.o&&!ob.s&&!ob.p&&!ob.dt) x.days[dk]=ob.d; else x.days[dk]=ob; } }
       if(!t){ x.ord=1e5; S.tasks.push(x); }
       renumber(x.projectId);
