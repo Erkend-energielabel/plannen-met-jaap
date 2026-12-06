@@ -1422,6 +1422,7 @@ function lockUitv(a){
   a.querySelectorAll('.lab input.nm').forEach(function(x){ x.readOnly=true; });
   a.querySelectorAll('.lab select,.lab .stin').forEach(function(x){ x.disabled=true; });
 }
+function centerPlan(){ var g=document.getElementById('grid'), cl=g&&g.querySelector('.cells'); if(!g||!cl||!RC) return; var tdy=F(today()), i=RC.C.findIndex(function(ms){ return F(ms)===tdy; }); if(i<0) i=0; var gr=g.getBoundingClientRect(), cr=cl.getBoundingClientRect(); var base=cr.left-gr.left+g.scrollLeft; g.scrollLeft=Math.max(0,base+i*RC.c+RC.c/2-g.clientWidth/2); var top=gr.top+(window.scrollY||0); window.scrollTo({top:Math.max(0,top-70),behavior:'smooth'}); }
 function fitGrid(){
   var g=document.getElementById('grid'); if(!g) return;
   var foot=g.nextElementSibling, fh=foot?foot.getBoundingClientRect().height+12:0;
@@ -1474,6 +1475,7 @@ function viewPlanning(){
   var td0=today(), fd0=fullD(td0); h+='<p class="pdate">📅 <b>'+esc(fd0.charAt(0).toUpperCase()+fd0.slice(1))+'</b> · week '+wkNr(td0)+'</p>';
   var ED=V.edit!==false;
   h+='<div class="tools"><button class="btn'+(ED?' primary':'')+'" type="button" data-edtog="1" aria-expanded="'+ED+'">'+(ED?'▴ Bewerken inklappen':'✎ Bewerken')+'</button>';
+  h+='<button class="btn" type="button" data-center="1" title="Zet de planning in beeld, met vandaag in het midden">🎯 Centreer</button>';
   h+='<button class="btn'+(V.full?' primary':'')+'" type="button" data-full="1" title="Beeldvullend">'+(V.full?'✕ Klein':'⛶ Beeldvullend')+'</button></div>';
   if(ED){
   h+='<div class="tools">';
@@ -2586,6 +2588,7 @@ document.addEventListener('click',function(e){
   if(t.closest('[data-undo10]')){ undoN(10); return; }
   if(t.closest('[data-undo]')){ undo(); return; }
   if(t.closest('[data-redo]')){ redo(); return; }
+  if(t.closest('[data-center]')){ centerPlan(); return; }
   if(t.closest('[data-full]')){ V.full=!V.full; window.scrollTo(0,0); render(); return; }
   if((el=t.closest('[data-lw]'))){ V.lwPct=+el.getAttribute('data-lw'); try{localStorage.setItem('bouwplanner.lw',V.lwPct);}catch(e){} render(); return; }
   if((el=t.closest('[data-zoom]'))){ V.zoom=+el.getAttribute('data-zoom'); render(); return; }
