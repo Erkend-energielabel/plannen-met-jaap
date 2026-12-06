@@ -1354,6 +1354,7 @@ function cw(){return Math.max(14,Math.round(34*V.zoom/100));}
 function lw(){var base=window.innerWidth<700?210:330; return Math.round(base*(V.lwPct||100)/100);}
 function cols(){var a=[],ms=V.start,end=V.start+V.weeks*7*DAY;for(;ms<end;ms+=DAY){if(!isWE(ms))a.push(ms);}return a;}
 function render(){
+  if(V.mode!=='draw') V.drawL=''; if(V.mode!=='brush') V.brushL=''; /* huisnummer-invoer geldt alleen in de stand waarin je hem typte */
   var wy=window.scrollY||0, wx=window.scrollX||0, md=document.querySelector('details.mobmore'), mdOpen=md?md.open:null;
   var ae=document.activeElement, aid=ae&&ae.id&&ae.tagName==='INPUT'?ae.id:null, ast=aid?ae.selectionStart:null;
   renderInner();
