@@ -227,7 +227,8 @@ body.full header.top,body.full .rule,body.full nav.tabs,body.full #dayinfo,body.
 .cells{position:relative;flex:none;height:100%;touch-action:pan-x pan-y;
   background-image:linear-gradient(to right,var(--line) 1px,transparent 1px),linear-gradient(to right,color-mix(in srgb,var(--accent) 45%,var(--line2)) 2px,transparent 2px);
   background-size:var(--cw) 100%,calc(var(--cw) * 5) 100%}
-.draw .cells[data-t],.erase .cells[data-t]{touch-action:none}
+.draw .cells[data-t],.erase .cells[data-t],.brush .cells[data-t]{touch-action:none}
+.brush .cells[data-t]{cursor:copy}
 .draw .cells[data-t]{cursor:crosshair}
 .erase .cells[data-t]{cursor:cell}
 .hd1,.hd2{position:sticky;z-index:7;background:var(--soft)}
@@ -296,7 +297,7 @@ body.full header.top,body.full .rule,body.full nav.tabs,body.full #dayinfo,body.
 .move .blk.rsel{outline:2px solid #EB6608;outline-offset:1px;box-shadow:0 0 0 4px color-mix(in srgb,#EB6608 25%,transparent)}
 .blk .hd.l{left:-7px} .blk .hd.r{right:-7px}
 .blk .hd::after{content:"";position:absolute;top:5px;bottom:5px;left:4px;width:2px;border-radius:1px;background:var(--muted)}
-.draw .blk,.erase .blk{cursor:inherit}
+.draw .blk,.erase .blk,.brush .blk{cursor:inherit}
 
 .ghost{position:absolute;top:3px;height:28px;border:2px dashed var(--accent);border-radius:5px;z-index:4;pointer-events:none}
 .ms{position:absolute;top:7px;width:var(--cw);text-align:center;font-size:16px;line-height:20px;color:var(--ink);z-index:3;pointer-events:none}
@@ -1478,7 +1479,7 @@ function viewPlanning(){
   if(ED){
   h+='<div class="tools">';
   h+='<div class="seg"><button type="button" data-undo="1" '+(UNDO.length?'':'disabled')+' title="Laatste wijziging ongedaan maken">↶ Ongedaan</button><button type="button" data-undo10="1" '+(UNDO.length>1?'':'disabled')+' title="10 stappen terug">↶10</button><button type="button" data-redo="1" '+(REDO.length?'':'disabled')+' title="Opnieuw doen">↷ Opnieuw</button></div>';
-  h+='<div class="seg" role="group" aria-label="Werkwijze"><button type="button" data-mode="normal" aria-pressed="'+(V.mode==='normal')+'">👆 Normaal</button><button type="button" data-mode="move" aria-pressed="'+(V.mode==='move')+'" title="Vakjes selecteren, verplaatsen, huisnummer invullen">↔ Selecteren & verplaatsen</button><button type="button" data-mode="postit" aria-pressed="'+(V.mode==='postit')+'" title="Tik op een vakje om de dag te openen: tekst, sticker, opmerking">🏷 Dag openen</button><button type="button" data-mode="draw" aria-pressed="'+(V.mode==='draw')+'">✏️ Tekenen</button><button type="button" data-mode="erase" aria-pressed="'+(V.mode==='erase')+'">🧽 Gum</button></div>';
+  h+='<div class="seg" role="group" aria-label="Werkwijze"><button type="button" data-mode="normal" aria-pressed="'+(V.mode==='normal')+'">👆 Normaal</button><button type="button" data-mode="move" aria-pressed="'+(V.mode==='move')+'" title="Vakjes selecteren, verplaatsen, huisnummer invullen">↔ Selecteren & verplaatsen</button><button type="button" data-mode="postit" aria-pressed="'+(V.mode==='postit')+'" title="Tik op een vakje om de dag te openen: tekst, sticker, opmerking">🏷 Dag openen</button><button type="button" data-mode="draw" aria-pressed="'+(V.mode==='draw')+'">✏️ Tekenen</button><button type="button" data-mode="brush" aria-pressed="'+(V.mode==='brush')+'" title="Huisnummer kopiëren met een kwast">🖌 Kwast</button><button type="button" data-mode="erase" aria-pressed="'+(V.mode==='erase')+'">🧽 Gum</button></div>';
   h+='<div class="spacer"></div>'+(n?'<select data-bmovech="1" aria-label="Verplaats aangevinkte regels naar hoofdstuk" style="min-height:40px;font-weight:600"><option value="-">↪ '+n+' regel(s) naar hoofdstuk…</option>'+S.chapters.filter(function(c){return c.projectId===p.id;}).map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('')+'<option value="__new">➕ Nieuw hoofdstuk…</option><option value="">Geen hoofdstuk (bovenaan)</option></select>':'')+'<button class="btn" type="button" data-bedit="1" '+(n?'':'disabled')+'>✎ Bewerk</button><button class="btn" type="button" data-bcopy="1" '+(n?'':'disabled')+'>⧉ Kopie</button><button class="btn" type="button" data-multi="1" '+(n?'':'disabled')+' title="Geselecteerde regels kopiëren voor meer woningen, elk met eigen huisnummer">🏠 Naar woningen…</button><button class="btn danger'+(V.armed==='bdel'?' armed':'')+'" type="button" data-bdel="1" '+(n?'':'disabled')+'>🗑 '+(V.armed==='bdel'?'Zeker? ('+n+')':'Verwijder')+'</button></div>';
   }
   h+='<details class="mact" id="moreAct"'+((V.mode==='weather'||V.mode==='free')?' open':'')+'><summary>Meer acties</summary><div class="mobbody"><div class="tools">';
@@ -1487,11 +1488,12 @@ function viewPlanning(){
   h+='</div></div></details>';
   h+='<details class="mobmore"'+(window.innerWidth>=700?' open':'')+'><summary>Meer opties</summary><div class="mobbody">';
   h+='<div class="tools hideful">'+periodTools(!ED)+'</div><div class="tools">'+'<div class="seg" role="group" aria-label="Breedte activiteiten">'+'<button type="button" data-lw="100" title="Standaardbreedte">↺ Standaard</button></div>'+'<div class="seg" role="group" aria-label="Zoom">'+[200,150,120,100,90,50].map(function(z){return '<button type="button" data-zoom="'+z+'" aria-pressed="'+(V.zoom===z)+'">'+z+'%</button>';}).join('')+'</div></div>'+'</div></div></details>';
+  if(ED&&V.mode==='brush') h+='<div class="tools pastebar"><label style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>🖌 Huisnummer</b><input type="text" id="brushL" value="'+esc(V.brushL||'')+'" placeholder="bijv. 44 + 46" style="min-height:40px;max-width:180px"></label>'+(V.brushL?'<button type="button" class="btn" data-brushclr="1">Leegmaken</button>':'')+'</div>';
   if(ED&&V.mode==='move') h+='<div class="tools pastebar">'+(V.rsel.length?'<b>'+V.rsel.length+' stuk(ken) geselecteerd</b><div class="seg"><button type="button" data-rs="-5">◀ week</button><button type="button" data-rs="-1">◀ dag</button><button type="button" data-rs="1">dag ▶</button><button type="button" data-rs="5">week ▶</button></div><span style="display:inline-flex;gap:6px;align-items:center"><input type="text" id="rsTxt" placeholder="Tekst, bijv. 44" style="width:120px" aria-label="Tekst voor de geselecteerde balken" enterkeyhint="done"><button class="btn" type="button" data-rstxt="1">Zet in balken</button></span><button class="btn" type="button" data-addrfill="1">🏠 Adressen vullen…</button><button class="btn" type="button" data-bcopysel="1">📋 Kopiëren</button><button class="btn" type="button" data-tplsave="1">💾 Bewaar als sjabloon</button><button class="btn" type="button" data-rsall="1">Hele regel(s)</button><button class="btn" type="button" data-rsclear="1">✕ Wis selectie</button>':'<span style="color:var(--muted)">Tik op balken om ze te selecteren (oranje rand). Shift + klik selecteert alle balken van die regel. Sleep daarna, gebruik de pijlen, of kies Kopiëren.</span>')+'<button class="btn" type="button" data-tpls="1">📁 Sjablonen'+((S.templates||[]).length?' ('+S.templates.length+')':'')+'</button></div>';
   if(V.bclip) h+='<div class="tools pastebar"><b>'+(V.bclip.tpl?'Sjabloon “'+esc(V.bclip.tpl)+'”: '+V.bclip.n+' dag(en).':V.bclip.n+' dag(en) gekopieerd.')+'</b><span style="color:var(--muted)">'+(V.bclip.one?'Tik op de dag en regel waar de eerste dag moet komen.':'Tik op de dag waar de eerste dag moet komen; ze blijven op hun eigen regels.')+' Je kunt vaker plakken.</span><button class="btn" type="button" data-bclear="1">✓ Klaar</button></div>';
   if(V.tclip) h+='<div class="tools pastebar"><b>'+V.tclip.length+' regel(s) gekopieerd.</b><span style="color:var(--muted)">Tik in de planning op de dag en regel waar ze moeten komen.</span><button class="btn" type="button" data-tclear="1">✓ Klaar</button></div>';
   if(V.expMsg) h+='<p class="hint">'+esc(V.expMsg)+'</p>';
-  var hint={normal:'Tik 2 keer op een blokje om de dag te openen (tekst, uren, sticker, opmerking). Houd een blokje 2 seconden ingedrukt om af te vinken. Vegen scrolt de planning. Wil je blokjes verschuiven of langer maken, zet dan ↔ Verplaatsen aan.',postit:'Tekst/sticker: tik op een blokje om er tekst in te zetten (bijv. een huisnummer), of uren, een sticker of een notitie. Bij Toepassen op kies je of het voor één dag, het hele stuk of de hele taak geldt. Tik nog eens op de knop om te stoppen.',weather:'Onwerkbaar weer: tik bovenin op een dag om hem als onwerkbaar aan of uit te vinken. De planning schuift niet op; de dag wordt alleen geregistreerd. Tik nog eens op de knop om te stoppen.',free:'Vrije dag: tik bovenin op een dag om hem als vrije dag aan of uit te vinken. De werkdagen die erop vallen schuiven op. Tik nog eens op de knop om te stoppen.',move:'Verplaatsen: sleep een blokje om dat stuk te verschuiven, sleep de streepjes aan de zijkant om het langer of korter te maken. Aangevinkte regels schuiven samen op. Zet daarna Normaal weer aan.',draw:'Tekenen: tik op de eerste dag en daarna op de laatste dag; het blokje wordt ertussen getekend (twee keer op dezelfde dag = één dag). Je kunt na de tweede tik ook doorslepen. Het huisnummer van het vorige blokje wordt automatisch overgenomen. Tik op een bestaand blokje om het te openen. Zet Normaal aan om weer te scrollen.',erase:'Gum: tik of veeg over blokjes om ze weg te halen. Zet Normaal aan om weer te scrollen.'}[V.mode];
+  var hint={normal:'Tik 2 keer op een blokje om de dag te openen (tekst, uren, sticker, opmerking). Houd een blokje 2 seconden ingedrukt om af te vinken. Vegen scrolt de planning. Wil je blokjes verschuiven of langer maken, zet dan ↔ Verplaatsen aan.',postit:'Tekst/sticker: tik op een blokje om er tekst in te zetten (bijv. een huisnummer), of uren, een sticker of een notitie. Bij Toepassen op kies je of het voor één dag, het hele stuk of de hele taak geldt. Tik nog eens op de knop om te stoppen.',weather:'Onwerkbaar weer: tik bovenin op een dag om hem als onwerkbaar aan of uit te vinken. De planning schuift niet op; de dag wordt alleen geregistreerd. Tik nog eens op de knop om te stoppen.',free:'Vrije dag: tik bovenin op een dag om hem als vrije dag aan of uit te vinken. De werkdagen die erop vallen schuiven op. Tik nog eens op de knop om te stoppen.',move:'Verplaatsen: sleep een blokje om dat stuk te verschuiven, sleep de streepjes aan de zijkant om het langer of korter te maken. Aangevinkte regels schuiven samen op. Zet daarna Normaal weer aan.',draw:'Tekenen: tik op de eerste dag en daarna op de laatste dag; het blokje wordt ertussen getekend (twee keer op dezelfde dag = één dag). Je kunt na de tweede tik ook doorslepen. Het huisnummer van het vorige blokje wordt automatisch overgenomen. Tik op een bestaand blokje om het te openen. Zet Normaal aan om weer te scrollen.',brush:'Kwast: typ hierboven een huisnummer, of tik op een blokje dat al een huisnummer heeft om het op te pakken. Tik daarna op andere blokjes, of veeg erover, om het huisnummer erop te plakken. Met Leegmaken kies je een ander huisnummer.',erase:'Gum: tik of veeg over blokjes om ze weg te halen. Zet Normaal aan om weer te scrollen.'}[V.mode];
   h+='<p class="hint hideful" style="margin:0 0 8px">'+hint+'</p>';
   // rooster
   h+='<div class="grid '+V.mode+'" id="grid" style="--cw:'+c+'px;--lw:'+L+'px"><div class="gin" style="width:'+(L+W)+'px">';
@@ -2406,6 +2408,7 @@ function carryL(t,ds){ /* huisnummer(s) van het vorige blokje overnemen: eerst d
   return ''; }
 function dmark(tid,g,c){ var el=document.querySelector('#grid .cells[data-t="'+tid+'"]'); if(!el) return; var m=document.createElement('div'); m.className='dmark'; m.style.cssText='position:absolute;top:2px;bottom:2px;left:'+(c*g.c)+'px;width:'+g.c+'px;border:2px dashed #FF7A1A;border-radius:6px;background:rgba(255,122,26,.18);pointer-events:none;z-index:5'; el.appendChild(m); }
 function paint(tid,ms){ var t=T(tid); if(!t) return; var ds=F(ms); if(ds in t.days||hardOff(t,ds)) return; var l=carryL(t,ds); t.days[ds]=l?{d:0,l:l}:0; if(l) G.carried=l; G.changed=true; rerow(tid); }
+function brushAt(x,y){ var el=document.elementFromPoint(x,y), b=el&&el.closest&&el.closest('.blk'); if(!b||!V.brushL) return; var t=T(b.getAttribute('data-t')); if(!t) return; var ds=b.getAttribute('data-d'); if(!(ds in t.days)||dLoc(t,ds)===V.brushL) return; var c=t.days[ds], o=(c&&typeof c==='object')?c:{d:isD(c)?1:0}; o.l=V.brushL; t.days[ds]=o; G.changed=true; G.n=(G.n||0)+1; rerow(t.id); }
 function eraseAt(x,y){ var el=document.elementFromPoint(x,y); var b=el&&el.closest&&el.closest('.blk'); if(!b) return; var t=T(b.getAttribute('data-t')); if(!t) return; delete t.days[b.getAttribute('data-d')]; G.changed=true; rerow(t.id); }
 function preview(){
   var g=G, c=g.geo.c;
@@ -2460,6 +2463,9 @@ app.addEventListener('pointerdown',function(e){
     var cnt=(bp&&bp.k===bk&&nT-bp.t<700)?bp.n+1:1; V.btap={k:bk,t:nT,n:cnt};
     if(cnt>=3){ V.btap=null; G={k:'move',tid:tid,ds:blk.getAttribute('data-d'),r:+blk.getAttribute('data-r'),x0:e.clientX,geo:gg,dd:0,moved:false,tri:true}; cap(e); e.preventDefault(); return; } }
   if(V.bclip){ G={k:'bpaste',tid:tid,geo:gg,x0:e.clientX,y0:e.clientY,moved:false}; return; }
+  if(V.mode==='brush'){ if(!blk) return; var bt=T(tid), bl=bt?dLoc(bt,blk.getAttribute('data-d')):'';
+    if(!V.brushL){ if(bl){ V.brushL=bl; render(); toast('Huisnummer '+bl+' opgepakt. Tik of veeg over andere blokjes.'); } else toast('Dit blokje heeft nog geen huisnummer. Typ er een in het veld bovenin.'); e.preventDefault(); return; }
+    snap(); G={k:'brush',geo:gg,pre:daysMap()}; brushAt(e.clientX,e.clientY); cap(e); e.preventDefault(); return; }
   if(V.mode==='erase'){ snap(); G={k:'erase',geo:gg,pre:daysMap()}; eraseAt(e.clientX,e.clientY); cap(e); e.preventDefault(); return; }
   if(V.mode==='draw'&&blk){ var dt={k:'dtap',tid:tid,geo:gg,x0:e.clientX,y0:e.clientY,c0:colAt(gg,e.clientX)}; G=dt; dt.timer=setTimeout(function(){ if(G===dt){ G=null; openEdit(dt.tid); } },400); cap(e); e.preventDefault(); return; }
   if(V.mode==='draw'){ var c0=colAt(gg,e.clientX), nowT=Date.now(), pv=V.dstart;
@@ -2480,6 +2486,7 @@ app.addEventListener('pointermove',function(e){
   if(G.k==='tap'){ if(Math.abs(e.clientX-G.x0)>8||Math.abs(e.clientY-G.y0)>8){ G.moved=true; clearTimeout(G.timer); } return; }
   if(G.k==='row'){ if(Math.abs(e.clientY-G.y0)>4){ G.moved=true; G.el.style.opacity='.4'; G.el.style.transform='translateY('+(e.clientY-G.y0)+'px)'; G.el.style.position='relative'; G.el.style.zIndex='9'; dropLine(e.clientY,G.id); autoScroll(e.clientY); } return; }
   if(G.k==='erase'){ eraseAt(e.clientX,e.clientY); return; }
+  if(G.k==='brush'){ brushAt(e.clientX,e.clientY); return; }
   if(G.k==='dtap'){ if(Math.abs(e.clientX-G.x0)<=12&&Math.abs(e.clientY-G.y0)<=12) return; clearTimeout(G.timer); G.k='draw'; snap(); G.last=G.c0; paint(G.tid,G.geo.C[G.c0]); }
   if(G.k==='draw'){ var ci=colAt(G.geo,e.clientX), a=Math.min(ci,G.last), b=Math.max(ci,G.last); for(var i=a;i<=b;i++) paint(G.tid,G.geo.C[i]); G.last=ci; return; }
   var dd=Math.round((e.clientX-G.x0)/G.geo.c);
@@ -2490,6 +2497,7 @@ app.addEventListener('pointerup',function(e){
   var g=G; G=null; if(!g) return;
   if(g.k==='row'){ hideDrop(); g.el.style.opacity=''; g.el.style.transform=''; g.el.style.zIndex=''; if(g.moved) mut(function(){moveRow(g.id,e.clientY);}); return; }
   if(g.k==='dtap'){ clearTimeout(g.timer); openEdit(g.tid); return; }
+  if(g.k==='brush'){ if(!g.changed) UNDO.pop(); else { S.demo=false; try{ trackChg(g.pre); }catch(x){} logAct('huisnummer gekopieerd'); save(); toast('Huisnummer '+V.brushL+' op '+g.n+(g.n===1?' blokje':' blokjes')+' gezet'); } render(); return; }
   if(g.k==='erase'||g.k==='draw'){ if(!g.changed) UNDO.pop(); else { normAll(); S.demo=false; try{ trackChg(g.pre); }catch(x){} logAct(g.k==='draw'?'vakje gekleurd':'vakje gewist'); save(); if(g.carried) toast('Huisnummer '+g.carried+' overgenomen'); } render(); return; }
   if(g.k==='tick'){ clearTimeout(g.timer); if(g.moved) return; if(g.adr){ var ta=T(g.tid), la=ta&&dLoc(ta,g.ds); if(la&&locParts(la).length>1){ openPostit(g.tid,g.ds,g.r); return; } if(la){ var da=disc(ta.disc); openAdr(ta.projectId,la,{vg:da&&da.name,taak:ta.name+' '+shortD(g.ds)}); } return; } if(V.mode==='postit'){ openPostit(g.tid,g.ds,g.r); return; } if(V.mode==='normal'){ var nT2=Date.now(), pb=V.btap2, kk2=g.tid+'|'+g.ds; if(pb&&pb.k===kk2&&nT2-pb.t<450){ V.btap2=null; openPostit(g.tid,g.ds,g.r); } else V.btap2={k:kk2,t:nT2}; } return; }
   if(g.k==='bpaste'){ if(!g.moved){ var ci2=colAt(g.geo,e.clientX); askPaste(g.tid,g.geo.C[ci2]); } return; }
@@ -2505,7 +2513,7 @@ app.addEventListener('pointerup',function(e){
 app.addEventListener('pointercancel',function(){
   var g=G; G=null; if(!g) return; clearTimeout(g.timer);
   if(g.k==='row'){ hideDrop(); if(g.el){ g.el.style.opacity=''; g.el.style.transform=''; g.el.style.zIndex=''; } return; }
-  if(g.k==='erase'||g.k==='draw'){ if(g.changed) save(); else UNDO.pop(); }
+  if(g.k==='erase'||g.k==='draw'||g.k==='brush'){ if(g.changed) save(); else UNDO.pop(); }
   if(g.k!=='tap'&&g.k!=='tick') render();
 });
 
@@ -2592,6 +2600,7 @@ document.addEventListener('click',function(e){
   if((el=t.closest('[data-edit]'))){ openEdit(el.getAttribute('data-edit')); return; }
   if(t.closest('[data-bedit]')){ openBulk(); return; }
   if(t.closest('[data-multi]')){ openMulti(); return; }
+  if(t.closest('[data-brushclr]')){ V.brushL=''; render(); return; }
   if(t.closest('[data-bcopy]')){ V.tclip=V.chk.map(function(id){return JSON.parse(JSON.stringify(T(id)));}).filter(Boolean); V.mode='normal'; render(); return; }
   if(V.mode==='free'&&(el=t.closest('[data-wday]'))){ var fds=el.getAttribute('data-wday'), fmsg=''; mut(function(){ fmsg=toggleFree(fds); }); if(fmsg){ V.expMsg=fmsg; render(); } return; }
   if(V.mode==='weather'&&(el=t.closest('[data-wday]'))){ var wds=el.getAttribute('data-wday'), msg=''; mut(function(){ msg=toggleWeather(wds); }); if(msg){ V.expMsg=msg; render(); } return; }
@@ -2726,7 +2735,8 @@ function fixLogo(){
   im.src=S.logo;
 }
 fixLogo();
-document.addEventListener('input',function(e){ if(e.target&&e.target.id==='accQ'){ clearTimeout(accT); var q=e.target.value; accT=setTimeout(function(){accSearch(q);},250); } });
+document.addEventListener('input',function(e){ if(e.target&&e.target.id==='brushL'){ V.brushL=e.target.value.trim(); return; }
+  if(e.target&&e.target.id==='accQ'){ clearTimeout(accT); var q=e.target.value; accT=setTimeout(function(){accSearch(q);},250); } });
 document.addEventListener('focusin',function(e){ if(e.target&&e.target.id==='accQ'&&!e.target.value) accSearch(''); });
 })();
 </script>
