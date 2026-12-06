@@ -2050,7 +2050,8 @@ function openPostit(tid,ds,r){
   h+='<label class="w">Toepassen op<select id="p_scope"><option value="day">Alleen deze dag</option><option value="run">Dit hele stuk ('+(grp(t,ds).length)+' dagen)</option><option value="all">Hele taak ('+tCount(t)+' dagen)</option></select></label>';
   h+='</div><p class="hint">Laat Uren leeg om de standaard van de taak te gebruiken ('+(+t.perDay||0)+' uur).</p><div class="acts"><button class="btn danger" type="button" id="p_del">Dag verwijderen</button><span class="spacer"></span><button class="btn" type="button" id="p_cancel">Annuleer</button><button class="btn save" type="submit">Opslaan</button></div></div></form></div>';
   document.getElementById('modal').innerHTML=h;
-  setTimeout(function(){ var pl=document.getElementById('p_l'); if(pl&&window.innerWidth>=700){ pl.focus(); pl.select(); } },30);
+  var pl0=document.getElementById('p_l'); if(pl0){ try{ pl0.focus(); pl0.select(); }catch(e){} } /* toetsenbord direct open, ook op telefoon */
+  setTimeout(function(){ var pl=document.getElementById('p_l'); if(pl&&document.activeElement!==pl){ pl.focus(); pl.select(); } },60);
   var $=function(x){return document.getElementById(x);};
   document.querySelectorAll('#frm .p_adrx').forEach(function(b){ b.addEventListener('click',function(){ var dd=disc(t.disc); openAdr(t.projectId,b.getAttribute('data-px'),{vg:dd&&dd.name,taak:t.name+' '+shortD(ds)}); }); });
   var drawNts=function(){ var box=$('p_nts'), lc=dLoc(t,ds); if(!box||!lc) return; var lcp=locParts(lc), selP=(box.querySelector('#p_np')||{}).value||lcp[0]||lc;
